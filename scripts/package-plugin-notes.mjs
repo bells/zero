@@ -9,7 +9,6 @@ const out=path.resolve('build/plugin-notes');
 const development=process.argv.includes('--development');
 await build({configFile:false,publicDir:false,build:{outDir:out,emptyOutDir:true,lib:{entry:path.join(root,'notes.ts'),formats:['es'],fileName:()=> 'notes.js'},target:'es2020',minify:true}});
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
-if(development) manifest.engines.zero='>=0.1.0 <0.2.0';
 const issues=validateWebManifest(manifest);if(issues.length) throw new Error(JSON.stringify(issues));
 for(const file of ['index.html','notes.css']) fs.copyFileSync(path.join(root,file),path.join(out,file));
 fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');

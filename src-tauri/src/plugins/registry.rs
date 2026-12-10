@@ -1130,7 +1130,7 @@ mod tests {
             serde_json::from_value(serde_json::json!({
                 "schemaVersion":2,"name":"zero.awake","id":"zero.awake","displayName":"Awake",
                 "description":"Test persistence","author":"bells","version":"0.1.0",
-                "engines":{"zero":">=0.2.0 <0.3.0","api":"^1.0.0"},"platforms":["macos","windows"],
+                "engines":{"zero":">=0.1.0 <0.2.0","api":"^1.0.0"},"platforms":["macos","windows"],
                 "runtime":"webview","main":"index.html","permissions":[],
                 "contributes":{"views":[{"id":"zero.awake.main","title":"Awake","surface":"main"}]},
                 "activationEvents":["onView:zero.awake.main"]

@@ -6,7 +6,7 @@
   "description": "A small plugin-scoped notes example",
   "author": "bells",
   "version": "0.1.0",
-  "engines": { "zero": ">=0.2.0 <0.3.0", "api": "^1.0.0" },
+  "engines": { "zero": ">=0.1.0 <0.2.0", "api": "^1.0.0" },
   "platforms": ["macos", "windows"],
   "runtime": "webview",
   "main": "dist/index.html",

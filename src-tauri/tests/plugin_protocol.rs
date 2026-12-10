@@ -44,14 +44,16 @@ fn runtime_gate_and_host_version_are_independent() {
         "../../tests/fixtures/plugin-protocol/example.manifest.json"
     ))
     .unwrap();
-    let report = compatibility::check_manifest_for_host(&manifest, "0.1.0", "macos", false);
+    let report = compatibility::check_manifest_for_host(&manifest, "0.2.0", "macos", true);
     assert!(report.issues.iter().any(|i| i.code == "host.incompatible"));
+    let host = env!("CARGO_PKG_VERSION");
+    let report = compatibility::check_manifest_for_host(&manifest, host, "macos", false);
+    assert!(!report.compatible);
     assert!(report
         .issues
         .iter()
         .any(|i| i.code == "runtime.unsupported"));
-    assert!(!compatibility::check_manifest_for_host(&manifest, "0.2.0", "macos", false).compatible);
-    assert!(compatibility::check_manifest_for_host(&manifest, "0.2.0", "macos", true).compatible);
+    assert!(compatibility::check_manifest_for_host(&manifest, host, "macos", true).compatible);
 }
 
 #[test]
@@ -178,7 +180,8 @@ fn required_provider_is_not_inferred_from_runtime_or_plugin_identity() {
     .unwrap();
     value["requiredCapabilities"] =
         serde_json::json!([{ "id": "host.power", "version": "^1.0.0" }]);
-    let report = protocol::check_web_manifest(&value, "0.2.3", "1.2.0", "macos");
+    let host = env!("CARGO_PKG_VERSION");
+    let report = protocol::check_web_manifest(&value, host, "1.2.0", "macos");
     assert!(!report.compatible);
     assert!(report
         .issues
@@ -186,7 +189,7 @@ fn required_provider_is_not_inferred_from_runtime_or_plugin_identity() {
         .any(|issue| issue.code == "capability.missing"));
     let report = protocol::check_web_manifest_with_capabilities(
         &value,
-        "0.2.3",
+        host,
         "1.2.0",
         "macos",
         &[zero_lib::plugins::capabilities::HostCapability {

@@ -1,6 +1,6 @@
 # Awake 0.1.0 development package
 
-This is the independently built Awake candidate for Zero host >=0.2.0 <0.3.0 and `power.lease` >=1.1.0 and `storage.plugin` >=1.1.0. It imports only its owned source, the public SDK, and locked React dependencies. The bundled Awake remains available for comparison. Its calendar/DST resolver and bilingual messages derive from the existing Awake source; no host implementation is imported.
+This is the independently built Awake candidate for Zero host >=0.1.0 <0.2.0 and `power.lease` >=1.1.0 and `storage.plugin` >=1.1.0. It imports only its owned source, the public SDK, and locked React dependencies. The bundled Awake remains available for comparison. Its calendar/DST resolver and bilingual messages derive from the existing Awake source; no host implementation is imported.
 
 Build from the repository with explicit source roots:
 

@@ -72,7 +72,6 @@ fn actual_host_validation_uses_the_same_capability_catalog() {
         "../../tests/fixtures/plugin-protocol/example.manifest.json"
     ))
     .unwrap();
-    manifest["engines"]["zero"] = serde_json::json!(">=0.1.0 <0.2.0");
     manifest["requiredCapabilities"] = serde_json::json!([
         {"id": "storage.plugin", "version": "^1.0.0"}
     ]);
@@ -157,9 +156,11 @@ fn background_entry_needs_an_implemented_background_provider() {
 
 #[test]
 fn historical_core_catalog_cannot_satisfy_new_power_packages() {
-    use zero_lib::plugins::capabilities::{
-        compare_capabilities, HostCapability, RequiredCapability,
-    };
+    use zero_lib::plugins::capabilities::HostCapability;
+    let manifest = serde_json::from_str(include_str!(
+        "../../src/plugins/caffeine/package/manifest.json"
+    ))
+    .unwrap();
     let old = ["storage.plugin", "ui.message", "diagnostics.emit"]
         .into_iter()
         .map(|id| HostCapability {
@@ -167,13 +168,16 @@ fn historical_core_catalog_cannot_satisfy_new_power_packages() {
             version: "1.0.0".into(),
         })
         .collect::<Vec<_>>();
-    let required = [RequiredCapability {
-        id: "power.lease".into(),
-        version: "^1.0.0".into(),
-    }];
-    let report = compare_capabilities(&required, &old);
+    let report = check_manifest_for_host_with_capabilities(&manifest, "0.1.0", "macos", true, &old);
     assert!(!report.compatible);
-    assert_eq!(report.issues[0].code, "capability.missing");
+    assert!(!report
+        .issues
+        .iter()
+        .any(|issue| issue.code == "host.incompatible"));
+    assert!(report
+        .issues
+        .iter()
+        .any(|issue| issue.code == "capability.missing"));
 }
 
 #[test]

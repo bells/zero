@@ -58,7 +58,7 @@ flowchart TB
 | SDK package version | 开发工具包版本 | 构建时工具可独立修复；运行时兼容取决于 engines.api 和实际握手，不取决于 npm 版本字符串。 |
 | File protocol/package | 现有 engine protocolVersion/packageVersion/hostApiRange | 维持原签名数据含义，不能悄悄重解释 hostApiRange 为新 SDK API range。 |
 
-建议首个支持新格式的宿主版本为 0.2.0；这只是提案决策，不在本轮 bump。示例声明 `>=0.2.0 <0.3.0` 和 `^1.0.0`，当前 0.1.0 应明确拒绝；宿主仍须核实自己具备实现，不能只靠版本宣称兼容。禁止 `>=0.1.0` 无上界地暗示未来所有宿主兼容。
+当前宿主体验版为 0.1.0。示例声明 `>=0.1.0 <0.2.0` 和 `^1.0.0`。实际兼容性还要检查运行时、平台和所需能力，缺少任一条件的同版本构建也应拒绝。公开支持窗口须待原生验收后确认。宿主范围必须有上界。
 
 SemVer 2.0.0 管版本，不管 range grammar。v2 范围采用跨语言共同可验证子集：完整 `X.Y.Z`、`^X.Y.Z`、`~X.Y.Z`、空格连接的 `>= / > / <= / < / =` 比较器（AND）；不接受 `*`、缺位数字、`||`、逗号或 hyphen range。候选 Node `semver`、Rust `semver`（已有 serde 栈）优先复用，range tokenizer 只限定语法，不手写版本比较。Rust crate 默认裸版本语义与 npm exact 可能不同，必须转成明确 `=` 后比较，共用 corpus，不能声称“两个包叫 semver 就一致”。v2 必须有上界（精确、^、~ 或显式 `< / <=`），限制误报兼容。
 

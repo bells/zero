@@ -1,6 +1,6 @@
 # Zero Plugin Protocol v1 实施状态
 
-更新：2026-11-15。当前分支新宿主源码为 **0.2.0**，尚未发布；维护者仍在 v0.1.0 体验阶段。既有 0.1.0 安装包不能通过市场刷新获得新能力。正式 Web runtime 门禁保持关闭；macOS debug 可显式设置 `ZERO_PLUGIN_WEB_DEV=1` 验证开发包。不能将清单校验成功理解为发布批准；首次公开支持窗口拟为 `>=0.2.0 <0.3.0`，须在原生 conformance gate 后冻结。此窗口是提案，尚未发布支持该 profile 的宿主。
+更新于 2026-12-10。当前宿主体验版为 **0.1.0**，开发包声明的宿主范围为 `>=0.1.0 <0.2.0`。既有安装包的原生能力取决于其构建内容。正式 Web runtime 门禁保持关闭，macOS debug 可显式设置 `ZERO_PLUGIN_WEB_DEV=1` 验证开发包。公开支持窗口须待原生验收后确认。
 
 ## 版本与文件
 
@@ -25,10 +25,10 @@
 [JSON Schema](../../schemas/plugin-manifest-v2.schema.json)、[TS 数据契约](../../src/core/pluginHost/protocol/contracts.ts)、[Rust DTO/验证](../../src-tauri/src/plugins/protocol.rs)、[共享样例](../../tests/fixtures/plugin-protocol/)是实现入口。JSON Schema 验结构，语义检查负责版本、身份、路径和贡献引用。Rust 是最终判断方。
 
 ```bash
-node scripts/validate-plugin-protocol.mjs tests/fixtures/plugin-protocol/example.manifest.json 0.2.0 1.0.0
+node scripts/validate-plugin-protocol.mjs tests/fixtures/plugin-protocol/example.manifest.json 0.1.0 1.0.0
 ```
 
-此命令只做离线校验，不安装、不批准、不执行插件；目前运行于仓库依赖环境，独立分发的作者工具仍待完成。调用宿主时使用 `pluginHostService.checkCompatibility({ manifest })`；对应 Rust `check_plugin_compatibility` 返回 profile、hostVersion、apiVersion 和逐项 issues。正式构建包含 runtime.unsupported；开发覆盖仍校验实际 hostVersion，必须按实际构建版本与能力目录判断，不能把旧 Host 0.1.0 当作新的 0.2.0。
+此命令只做离线校验，不安装、不批准、不执行插件；目前运行于仓库依赖环境，独立分发的作者工具仍待完成。调用宿主时使用 `pluginHostService.checkCompatibility({ manifest })`；对应 Rust `check_plugin_compatibility` 返回 profile、hostVersion、apiVersion 和逐项 issues。正式构建会报告 `runtime.unsupported`。开发构建按实际宿主版本、API、平台和能力目录判断兼容性，同为 0.1.0 的旧构建缺少所需原生能力时仍会被拒绝。
 
 安装/启动/启用时，旧包继续按 legacy 规则检查；不兼容记录保留，不能通过 enable 把不兼容状态覆盖为 ready。内部接口没有变成公开 SDK，已有 native invoke 仍保留其实际 wire naming。
 

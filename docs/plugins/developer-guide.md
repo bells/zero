@@ -4,7 +4,7 @@
 
 Zero plugins are self-contained `.zplugin` ZIP archives. The MVP distribution model is intentionally Git-based: plugin authors build a package in their own repository, upload it to GitHub Releases, and ask the Zero `market.json` index to reference that release asset.
 
-Current status (2026-10-07): the public Web runtime is closed in Host `0.1.0`. Follow the [Protocol v1 draft](protocol-v1.md) for schema 2, the proposed `>=0.2.0 <0.3.0` Host window and API `^1.0.0`. Only macOS debug loading has development evidence; Windows/WebView2 and packaged conformance remain pending. The manifest examples and native Bridge vocabulary below describe the legacy format, not a stable SDK support promise.
+As of 2026-12-10, the public Web runtime remains disabled in Host `0.1.0`. The [Protocol v1 draft](protocol-v1.md) uses schema 2, the `>=0.1.0 <0.2.0` development Host range and API `^1.0.0`. Only macOS debug loading has development evidence; Windows/WebView2 and packaged conformance remain pending. The manifest examples and native Bridge vocabulary below describe the legacy format, not a stable SDK support promise.
 
 ## Web SDK development example
 
@@ -25,13 +25,13 @@ window.addEventListener("pagehide", () => registration.dispose(), { once: true }
 The import above is for development inside this checkout; no npm SDK has been published. `storage.get/set` and `ui.showMessage` are implemented development methods. `network.fetch` and command registration currently fail with `api.unavailable`. Do not import unrestricted Tauri APIs into a plugin. The host authorizes every request from its native window/session binding, live grants and generation.
 
 ```bash
-node scripts/validate-plugin-protocol.mjs examples/plugin-notes/manifest.json 0.2.0 1.0.0
+node scripts/validate-plugin-protocol.mjs examples/plugin-notes/manifest.json 0.1.0 1.0.0
 node scripts/package-plugin-notes.mjs
 # Explicit macOS debug package for the current Host only:
 node scripts/package-plugin-notes.mjs --development
 ```
 
-The development package changes its Host range to `>=0.1.0 <0.2.0`; it requires `ZERO_PLUGIN_WEB_DEV=1` in a debug build and is not a release package. The offline manifest validator checks structure and semantics, not installed-package authority or platform readiness. See Protocol v1 for legacy migration and the separate File signature/approval policy.
+Both Notes archives declare Host `>=0.1.0 <0.2.0`. Use the development archive in a macOS debug build with `ZERO_PLUGIN_WEB_DEV=1`. The offline manifest validator checks structure and semantics, not installed-package authority or platform readiness. See Protocol v1 for legacy migration and the separate File signature/approval policy.
 
 ## Package layout
 

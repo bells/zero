@@ -1,5 +1,5 @@
 export const SUPPORTED_EXTENSION_API_VERSION = "1";
-export const SUPPORTED_ZERO_HOST_VERSION = "0.2.0";
+export const SUPPORTED_ZERO_HOST_VERSION = "0.1.0";
 
 export const SUPPORTED_PLUGIN_PERMISSIONS = [
   "clipboard.read",

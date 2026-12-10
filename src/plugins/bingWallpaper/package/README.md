@@ -1,6 +1,6 @@
 # Paper independent package source
 
-This directory owns Paper's browser-compatible domain, controller, finite background business workflow, React presentation and public SDK factory/entries. It builds an independent unsigned 0.1.0 candidate for host 0.2.0. A real macOS source harness has verified Bing download, native preview and close/reopen with automation off. Maintainer/device acceptance, official signing and publication remain separate gates; see the [dated evidence](../../../../openspec/changes/enable-core-market-tools/evidence/paper-native-qa-2026-11-18.md).
+This directory owns Paper's browser-compatible domain, controller, finite background business workflow, React presentation and public SDK factory/entries. It builds an independent unsigned 0.1.0 candidate for host >=0.1.0 <0.2.0. A real macOS source harness has verified Bing download, native preview and close/reopen with automation off. Maintainer/device acceptance, official signing and publication remain separate gates; see the [dated evidence](../../../../openspec/changes/enable-core-market-tools/evidence/paper-native-qa-2026-11-18.md).
 
 ## Ownership
 

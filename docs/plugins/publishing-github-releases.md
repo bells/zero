@@ -2,7 +2,7 @@
 
 The first Zero market is just Git plus a hosted `market.json`. There is no marketplace backend, login, rating system, payment system, or server-side search in the MVP.
 
-Release status (2026-10-07): Host `0.1.0` keeps the public Web profile closed. Schema 2/API `1.0.0` and the proposed Host `>=0.2.0 <0.3.0` window remain draft; native Windows and packaged conformance are pending. See [Protocol v1](protocol-v1.md) before publishing a support claim. macOS debug packages and the legacy process profile are not public v1 release evidence; no SDK npm release exists.
+As of 2026-12-10, Host `0.1.0` keeps the public Web profile closed. Schema 2/API `1.0.0` uses Host `>=0.1.0 <0.2.0` for development. Native Windows and packaged conformance are pending. See [Protocol v1](protocol-v1.md) before publishing a support claim. macOS debug packages and the legacy process profile are not public v1 release evidence; no SDK npm release exists.
 
 ## Zero's five tool packages and development preview
 

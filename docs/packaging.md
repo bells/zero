@@ -6,7 +6,7 @@
 | standard | Awake、Paper、Snap、Launch | 四工具本地试用 |
 | full（默认开发） | 上述四工具及 File | 保留现有开发路径 |
 
-当前分支宿主源码为 0.2.0、五工具初始版本统一为 0.1.0；这不改变维护者仍处于 v0.1.0 体验阶段的语境，也不表示新安装器已发布。共享 power provider 已独立于 bundled UI 编译，其他工具迁移与设备验收仍待完成。
+当前分支宿主和五工具初始版本均为 `0.1.0`。独立工具按实际宿主能力检查兼容性。下载试用包时，在 Actions 核对产物对应的提交和 SHA-256。
 
 core/standard 均不预装缺席工具，且不复制 File 引擎资源。安装包名称含版本、配置、平台、架构和格式；安装后均叫 Zero，使用同一 com.watson.ztool 标识与 ~/.zero 数据目录，顺序替换安装。两版不能同时作为不同应用运行。切换配置保留缺席工具记录，当前包不显示它们；现存系统搜索入口不会主动删除，点击缺席工具的旧入口不会启动该工具。
 
@@ -34,7 +34,7 @@ pnpm package:desktop --profile standard --target aarch64-apple-darwin --ci
 2. 工作流构建 Apple Silicon macOS DMG 和 Windows x64 MSI/NSIS；core/standard 共四组产物，不再构建 Intel macOS 安装包。
 3. 完成后在该 run 的 Artifacts 下载对应版本/profile/target ZIP，解压后核对 SHA256SUMS.txt。run summary 可直接查看体积。
 
-手动运行只产生 Actions artifacts，不创建 tag 或 Release。推送与应用版本一致的 tag 时（例如新宿主 `v0.2.0`），构建成功后附加到对应 **Draft Release**，保持草稿状态。已发布 Release 的附件拒绝覆盖；不自动发布。
+手动运行只产生 Actions artifacts，不创建 tag 或 Release。推送与应用版本一致的 tag 时（当前为 `v0.1.0`），构建成功后附加到对应 **Draft Release**，保持草稿状态。已发布 Release 的附件拒绝覆盖；不自动发布。
 
 本次为本地试用包，未接入开发者证书签名/Apple 公证或 Windows Authenticode。macOS 默认使用完整 .app 的 ad-hoc 签名（signingIdentity 为 -；如提供 APPLE_SIGNING_IDENTITY 则使用该身份）；下载包可能受 Gatekeeper/Windows SmartScreen 提示限制。File 发行策略保持不变；full 的构建成功不代表其签名引擎已获批准。
 

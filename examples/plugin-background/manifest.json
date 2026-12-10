@@ -7,7 +7,7 @@
   "author": "Zero development",
   "version": "0.1.0",
   "engines": {
-    "zero": "0.2.0",
+    "zero": "0.1.0",
     "api": "^1.0.0"
   },
   "platforms": [

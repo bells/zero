@@ -10,7 +10,7 @@
 
 ### 2026-11-15 maintainer experience decisions
 
-The project remains in the maintainer's v0.1.0 experience stage. The new native-capability host uses version 0.2.0 to distinguish it from incompatible existing 0.1.0 installers. All five initial tool packages use 0.1.0, then version independently.
+The desktop host and the five initial tool packages use version 0.1.0 for the maintainer's trial. Each tool versions independently after that. The install check distinguishes builds with the same host version by the actual runtime, API, platform and native provider capabilities.
 
 The official bilingual website adds `/plugins/` and `/en/plugins/`, generated from the same public catalog as the desktop market. It shows all five tools, including explicit unavailable reasons without fabricated download links. Actual archives remain GitHub Release assets. The download page defaults to core; standard remains the four-tool preinstall option. Initially installation happens in the desktop market or by signed local import; website deep links are deferred.
 
