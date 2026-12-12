@@ -14,6 +14,25 @@ The macOS command `pnpm dev:plugins --preview-market` opts the isolated Core dev
 
 The default desktop source and bilingual website still consume `main/market.json`. Use the official signing flow below after host runtime, platform conformance and publisher trust are approved. The File development archive uses the isolated source engine in the development host. The signed File conversion engine has its own approval policy.
 
+## 官方插件独立版本与发行准备
+
+以工具的 `package/manifest.json` 为版本依据。下面的示例会更改 Paper 的源码版本，请在发行工作目录执行。宿主和其他工具无需升级。
+
+```bash
+pnpm plugin version paper 1.2.1
+pnpm plugin check paper paper-v1.2.1
+pnpm plugin build paper
+pnpm plugin release paper paper-v1.2.1 build/plugin-tools/archives/zero.paper-1.2.1.zplugin
+```
+
+- `version` 同步工具的 `package/package.json` 和 `metadata.json`。已有漂移会被拒绝。单工具构建只输出正式候选，预览继续用 `pnpm package:plugins`。
+- `release` 比较完整归档清单和标签，输出 SHA-256 和准备信息。只接受五个官方工具的稳定版 `X.Y.Z`。插件标签工作流只准备所选工具，上传 CI 制品，不创建 GitHub Release。宿主保留 `v*` 入口。正式插件 Release 必须使用独立标签并关闭 GitHub 最新版标记（`make_latest=false`）。
+- 公开运行时、签名信任、平台及对应引擎门禁通过后，才能显式推进正式目录。当前仓库的正式签名公钥列表为空。用同一份待发布归档及其 `.signature.json` 在本地发行检出执行 `pnpm plugin stage paper paper-v1.2.1 build/plugin-tools/archives/zero.paper-1.2.1.zplugin`，再运行 `node website/scripts/prepare-plugin-market.mjs`。该步骤只准备文件。提交前需独立核对实际发布资产与摘要，不能把准备信息当成已发布证明。
+- `market.json` 的 v1 列表和官网每工具只展示一项。可选 `historySha256` 指向 `market-history/v1/<摘要>.json`，根索引按插件 ID 引用同目录下的摘要分片。各文件上限 4 MiB，超过上限拒绝写入，不截断旧版本。历史保留签名、标签、归档摘要、完整清单和撤回／禁用状态。状态只影响推荐，不停止已安装插件。
+- 同一检出并发写入按目录摘要检测冲突并重新合并。不同检出需基于最新主分支重新执行准备，连同新历史文件、目录和官网快照一起审查。旧客户端忽略历史指针。新客户端校验分片和签名，使用本机真实能力选择版本，刷新失败时保留进程内上一份有效快照。安装仍独立验证实际包。
+
+参见[隔离验证记录](../../openspec/changes/enable-independent-plugin-versioning/verification.md)。以下章节说明旧格式及第三方示例。
+
 ## 1. Build your plugin package
 
 Your repository should produce one `.zplugin` ZIP archive containing a root `manifest.json`.

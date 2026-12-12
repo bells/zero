@@ -38,7 +38,7 @@ test('Awake builds deterministic SDK-only archives and rejects a private host im
     const second=await buildPluginPackage({pluginRoot:root,sdkRoot,outputDir:path.join(temp,'two')});
     assert.equal(first.sha256,second.sha256);
     assert.equal(first.manifest.id,'zero.awake');
-    assert.equal(first.manifest.version,'0.1.0');
+    assert.equal(first.manifest.version,JSON.parse(await fs.readFile(path.join(root,'manifest.json'),'utf8')).version);
     assert.equal(first.manifest.background,undefined);
     assert.deepEqual(first.manifest.platforms,['macos','windows']);
     assert(first.sourceFiles.some(file=>file.endsWith('/@types/react-dom/client.d.ts')));

@@ -191,5 +191,10 @@ export async function verifyPluginPackage({ archivePath, trustConfigFile } = {})
   const sidecarPath = `${archivePath}.signature.json`;
   const envelope = strictJson(await boundedFile(sidecarPath, MAX_METADATA_BYTES));
   verifyEnvelope(envelope, report, publishers);
-  return { sidecarPath, envelope, archiveBytes: report.archiveBytes, publisherVerified: true, releaseApproved: false };
+  return { sidecarPath, envelope, manifest: report.manifest, archiveBytes: report.archiveBytes, publisherVerified: true, releaseApproved: false };
+}
+
+export async function historyVerifier(trustConfigFile) {
+  const publishers = await trustedPublishers(trustConfigFile);
+  return record => verifyEnvelope(record.publisherSignature, record, publishers);
 }

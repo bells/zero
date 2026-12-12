@@ -252,8 +252,32 @@ fn bundled_plugin_records_include_host_manifest_contributions() {
             .iter()
             .any(|command| command.id == "zero.awake.toggle")));
     assert_eq!(bing.author, "bells");
-    assert_eq!(bing.version, "0.1.0");
-    assert_eq!(bing.manifest.version, "0.1.0");
+    for (record, source) in [
+        (
+            screenshot,
+            include_str!("../../src/plugins/screenshot/package/manifest.json"),
+        ),
+        (
+            caffeine,
+            include_str!("../../src/plugins/caffeine/package/manifest.json"),
+        ),
+        (
+            bing,
+            include_str!("../../src/plugins/bingWallpaper/package/manifest.json"),
+        ),
+        (
+            launcher,
+            include_str!("../../src/plugins/quickLauncher/package/manifest.json"),
+        ),
+        (
+            file,
+            include_str!("../../src/plugins/file/package/manifest.json"),
+        ),
+    ] {
+        let package: serde_json::Value = serde_json::from_str(source).unwrap();
+        assert_eq!(record.version, package["version"]);
+        assert_eq!(record.manifest.version, record.version);
+    }
     assert_eq!(bing.manifest.id.as_deref(), Some("zero.paper"));
     assert_eq!(
         bing.manifest.permissions,
@@ -272,7 +296,6 @@ fn bundled_plugin_records_include_host_manifest_contributions() {
             .iter()
             .any(|command| command.id == "zero.paper.apply")));
     assert_eq!(launcher.author, "bells");
-    assert_eq!(launcher.version, "0.1.0");
     assert_eq!(launcher.manifest.id.as_deref(), Some("zero.launch"));
     assert_eq!(
         launcher.manifest.permissions,
@@ -284,7 +307,6 @@ fn bundled_plugin_records_include_host_manifest_contributions() {
         ]
     );
     assert_eq!(file.author, "bells");
-    assert_eq!(file.version, "0.1.0");
     assert_eq!(file.manifest.id.as_deref(), Some("zero.file"));
     assert!(file.manifest.permissions.is_empty());
     assert_eq!(

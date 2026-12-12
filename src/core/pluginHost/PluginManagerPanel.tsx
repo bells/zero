@@ -8,6 +8,7 @@ import type {
   PluginRecord,
 } from "./contracts";
 import { pluginHostService } from "./pluginHostService";
+import { versionSummary } from "./pluginMarketModel";
 import { usePluginMarket } from "./usePluginMarket";
 import type { PluginHostController } from "./usePluginHost";
 
@@ -30,6 +31,7 @@ interface PluginManagerPanelProps {
 export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: PluginManagerPanelProps) {
   const hasBundledTools = import.meta.env.VITE_ZERO_HAS_BUNDLED_TOOLS;
   const market = usePluginMarket();
+  const selections = new Map(market.selections.map(item => [item.pluginId, item]));
   const [localPackagePath, setLocalPackagePath] = useState("");
   const [validationReport, setValidationReport] = useState<PluginPackageValidationReport | null>(null);
   const [pendingInstall, setPendingInstall] = useState<PendingInstall | null>(null);
@@ -47,7 +49,11 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
   async function refreshMarket() {
     setStatus(null);
     try {
-      await market.refresh();
+      const snapshot = await market.refresh();
+      if (snapshot.stale) {
+        setStatus({ key: "extensions.status.marketRefreshFailed", tone: "error" });
+        return;
+      }
       setStatus({ key: "extensions.status.marketRefreshed", tone: "success" });
     } catch (error) {
       setStatus({ key: "extensions.status.marketRefreshFailed", detail: String(error), tone: "error" });
@@ -168,12 +174,13 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
               <small>
                 {card.version} · {t(card.checksumStatus === "verified" ? "extensions.market.verified" : "extensions.market.unsigned")} · {t(card.isInstalled ? "extensions.market.installed" : "extensions.market.notInstalled")}
               </small>
+              {selections.has(card.name) && <small>{versionSummary(selections.get(card.name), language)}</small>}
               {card.description ? <small>{card.description}</small> : null}
             </div>
             <button
               type="button"
               className="secondary-action"
-              disabled={isWorking || card.isInstalled}
+              disabled={isWorking || card.isInstalled || market.stale}
               onClick={() => {
                 const entry = market.entries.find((candidate) => candidate.name === card.name && candidate.version === card.version);
                 if (entry) requestMarketInstall(entry);
@@ -182,15 +189,15 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
               {t("extensions.action.install")}
             </button>
           </div>
-        )) : <p className="preferences-empty-copy">{t("extensions.market.empty")}</p>}
+        )) : market.selections.length === 0 && <p className="preferences-empty-copy">{t("extensions.market.empty")}</p>}
         {market.catalog.filter((tool) => !market.entries.some((entry) => entry.name === tool.name)).map((tool) => (
           <div className="preferences-setting-row" key={tool.name}>
             <div className="preferences-setting-copy">
               <strong>{tool.displayName} <small>v{tool.version}</small></strong>
               <small>{tool.description[language === "zh-CN" ? "zh" : "en"]}</small>
-              <small>{tool.unavailableReason[language === "zh-CN" ? "zh" : "en"]}</small>
+              <small>{versionSummary(selections.get(tool.name), language) || tool.unavailableReason[language === "zh-CN" ? "zh" : "en"]}</small>
             </div>
-            <span className="preferences-state neutral">{t("extensions.market.unavailable")}</span>
+            <span className="preferences-state neutral">{t(selections.get(tool.name)?.installedVersion ? "extensions.market.installed" : "extensions.market.unavailable")}</span>
           </div>
         ))}
       </ExtensionSection>

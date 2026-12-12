@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { createPluginHostService } from "/private/tmp/zero-tests/core/pluginHost/pluginHostServiceCore.js";
 import {
   INITIAL_PLUGIN_MARKET_STATE,
   marketRefreshFailed,
   marketRefreshStarted,
   marketRefreshSucceeded,
   toPluginInstallCards,
+  versionSummary,
 } from "/private/tmp/zero-tests/core/pluginHost/pluginMarketModel.js";
 
 const marketEntry = {
@@ -97,4 +100,24 @@ test("published development entries use their catalog names", () => {
   };
   assert.equal(toPluginInstallCards([entry], [tool])[0].title, "Snap (Preview)");
   assert.equal(toPluginInstallCards([entry])[0].title, "example.snap");
+});
+
+test("shared Rust selection responses preserve the digest, build-specific issues and no-update state", async () => {
+  const { cases } = JSON.parse(await readFile("tests/fixtures/plugin-protocol/version-selection.json", "utf8"));
+  const messages = [];
+  for (const { selection } of cases) {
+    const service = createPluginHostService(async command => {
+      assert.equal(command, "refresh_plugin_market");
+      return { entries: [], schemaVersion: 1, stale: false, selections: [selection] };
+    });
+    const state = marketRefreshSucceeded(await service.refreshMarket());
+    assert.deepEqual(state.selections, [selection]);
+    assert.deepEqual(marketRefreshFailed(state, "offline").selections, [selection]);
+    messages.push(["zh-CN", "en-US"].map(locale => versionSummary(state.selections[0], locale)));
+  }
+  assert.match(messages[0][0], /最高兼容版本 1.2.0.*1.3.0 需要 Zero >=0.2.0 <0.3.0.*0.1.5/);
+  assert.match(messages[0][1], /compatible version 1.2.0.*1.3.0 requires Zero/);
+  assert.match(messages[1][0], /system.wallpaper.*缺少此能力/);
+  assert.match(messages[1][1], /system.wallpaper.*missing/);
+  assert.deepEqual(messages[2], ["已安装 1.3.0 · 暂无兼容更新", "Installed 1.3.0 · No compatible update"]);
 });

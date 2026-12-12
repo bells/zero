@@ -1,5 +1,7 @@
+import type { ResolvedLanguage } from "../preferences/i18n";
 import type {
   PluginMarketEntry,
+  PluginVersionSelection,
   PluginMarketSnapshot,
   PluginPermission,
   PluginMarketCatalogEntry,
@@ -21,6 +23,7 @@ export interface PluginInstallCard {
 }
 
 export interface PluginMarketState {
+  selections: PluginVersionSelection[];
   catalog: PluginMarketCatalogEntry[];
   entries: PluginMarketEntry[];
   installCards: PluginInstallCard[];
@@ -33,6 +36,7 @@ export interface PluginMarketState {
 
 export const INITIAL_PLUGIN_MARKET_STATE: PluginMarketState = {
   catalog: [],
+  selections: [],
   entries: [],
   installCards: [],
   isLoading: false,
@@ -74,6 +78,7 @@ export function marketRefreshSucceeded(
 ): PluginMarketState {
   return {
     catalog: snapshot.catalog ?? [],
+    selections: snapshot.selections ?? [],
     entries: snapshot.entries,
     installCards: toPluginInstallCards(snapshot.entries, snapshot.catalog),
     isLoading: false,
@@ -98,4 +103,32 @@ export function marketRefreshFailed(
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export function versionSummary(selection: PluginVersionSelection | undefined, language: ResolvedLanguage): string {
+  if (!selection) return "";
+  const zh = language === "zh-CN";
+  const { installedVersion, latest, candidate, issues } = selection;
+  const lines: string[] = [];
+  if (installedVersion) lines.push(zh ? `已安装 ${installedVersion}` : `Installed ${installedVersion}`);
+  if (candidate) {
+    lines.push(zh ? `最高兼容版本 ${candidate.version}` : `Highest compatible version ${candidate.version}`);
+  } else if (!latest) {
+    lines.push(zh ? "暂无可推荐的稳定版" : "No eligible stable release");
+  } else if (installedVersion) {
+    lines.push(zh ? "暂无兼容更新" : "No compatible update");
+  }
+  for (const { condition, code, required, actual } of issues) {
+    const label = condition === "engines.zero" ? "Zero"
+      : condition === "engines.api" ? "API"
+      : condition === "platforms" ? (zh ? "平台" : "platform")
+      : condition === "runtime" ? (zh ? "运行环境" : "runtime")
+      : condition;
+    const value = actual ?? (code === "runtime.unsupported"
+      ? (zh ? "未启用" : "disabled") : (zh ? "缺少此能力" : "missing"));
+    lines.push(zh
+      ? `${latest?.version} 需要 ${label} ${required}，当前为${value}`
+      : `${latest?.version} requires ${label} ${required} (current value is ${value})`);
+  }
+  return lines.join(" · ");
 }

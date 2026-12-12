@@ -1,3 +1,5 @@
+mod history;
+pub mod selection;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Mutex;
@@ -35,6 +37,8 @@ pub struct PluginMarketSnapshot {
     pub schema_version: u16,
     pub updated_at: Option<String>,
     pub entries: Vec<PluginMarketEntry>,
+    #[serde(default)]
+    pub selections: Vec<selection::VersionSelection>,
     pub stale: bool,
 }
 
@@ -49,12 +53,14 @@ pub struct PluginMarketCache {
 }
 
 pub struct PluginMarketState {
+    refresh_lock: tokio::sync::Mutex<()>,
     cache: Mutex<PluginMarketCache>,
 }
 
 impl Default for PluginMarketState {
     fn default() -> Self {
         Self {
+            refresh_lock: tokio::sync::Mutex::new(()),
             cache: Mutex::new(PluginMarketCache::new(configured_market_url(
                 std::env::var("ZERO_DEV_PLUGIN_MARKET").as_deref() == Ok("1"),
                 super::protocol::web_runtime_enabled(),
@@ -65,6 +71,60 @@ impl Default for PluginMarketState {
 }
 
 impl PluginMarketState {
+    pub async fn refresh(
+        &self,
+        installed: std::collections::HashMap<String, String>,
+    ) -> Result<PluginMarketSnapshot, PluginMarketError> {
+        let _guard = self.refresh_lock.lock().await;
+        let source = self.source_url()?;
+        let mut diagnostic = crate::services::diagnostics::Operation::new(None, "market");
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(45),
+            history::load(source, installed),
+        )
+        .await
+        .unwrap_or_else(|_| Err(market_error("market refresh timed out")));
+        diagnostic.finish(&result);
+        self.accept_refresh(result)
+    }
+
+    fn accept_refresh(
+        &self,
+        result: Result<PluginMarketSnapshot, PluginMarketError>,
+    ) -> Result<PluginMarketSnapshot, PluginMarketError> {
+        let mut cache = self
+            .cache
+            .lock()
+            .map_err(|_| market_error("plugin market cache lock is poisoned"))?;
+        // An older or incomplete response must not silently revert to latest-only lookup.
+        let result = result.and_then(|snapshot| {
+            if cache.cached_snapshot.as_ref().is_some_and(|previous| {
+                previous.selections.iter().any(|old| {
+                    !snapshot
+                        .selections
+                        .iter()
+                        .any(|new| new.plugin_id == old.plugin_id)
+                })
+            }) {
+                return Err(market_error("market history lost a plugin"));
+            }
+            Ok(snapshot)
+        });
+        match result {
+            Ok(snapshot) => {
+                cache.cached_snapshot = Some(snapshot.clone());
+                Ok(snapshot)
+            }
+            Err(error) => match cache.cached_snapshot.as_mut() {
+                Some(previous) => {
+                    previous.stale = true;
+                    Ok(previous.clone())
+                }
+                None => Err(error),
+            },
+        }
+    }
+
     pub fn source_url(&self) -> Result<String, PluginMarketError> {
         let cache = self
             .cache
@@ -125,12 +185,16 @@ impl PluginMarketCache {
         let market = parse_market_index(market_json)?;
         validate_market_index(&market)?;
 
+        if market.history_sha256.is_some() {
+            return Err(market_error("market history requires full refresh"));
+        }
         let snapshot = PluginMarketSnapshot {
             catalog: market.catalog,
             source_url: self.source_url.clone(),
             schema_version: market.schema_version,
             updated_at: market.updated_at,
             entries: market.plugins,
+            selections: Vec::new(),
             stale: false,
         };
 
@@ -229,7 +293,11 @@ fn validate_market_index(market: &PluginMarketIndex) -> Result<(), PluginMarketE
         }
     }
 
+    let mut entries = std::collections::HashSet::new();
     for entry in &market.plugins {
+        if !entries.insert(&entry.name) {
+            return Err(market_error("duplicate market entry"));
+        }
         validate_market_entry(entry)?;
     }
 
@@ -294,6 +362,26 @@ fn market_error(message: impl Into<String>) -> PluginMarketError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn incomplete_refresh_returns_last_verified_snapshot_as_stale() {
+        let state = PluginMarketState::default();
+        let mut data: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/plugin-protocol/version-selection.json"
+        ))
+        .unwrap();
+        let legacy = &mut data["market"];
+        legacy.as_object_mut().unwrap().remove("historySha256");
+        let original = state.refresh_from_json(&legacy.to_string()).unwrap();
+        assert_eq!(original.entries.len(), 1);
+        let stale = state
+            .accept_refresh(Err(market_error("missing shard")))
+            .unwrap();
+        assert!(stale.stale);
+        assert_eq!(stale.catalog, original.catalog);
+        assert_eq!(stale.entries, original.entries);
+        assert!(!state.accept_refresh(Ok(original)).unwrap().stale);
+    }
 
     #[test]
     fn market_preview_requires_debug_macos_runtime_and_isolated_home() {

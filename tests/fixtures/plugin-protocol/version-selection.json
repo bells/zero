@@ -1,0 +1,239 @@
+{
+  "trust": {
+    "schemaVersion": 1,
+    "publishers": [
+      {
+        "keyId": "fixture",
+        "publicKey": "C/TXoiNe2XbXEV7MflD+z88vbhv040qh4bMeAXOkBnM=",
+        "allowedPluginIds": [
+          "zero.paper"
+        ]
+      }
+    ]
+  },
+  "market": {
+    "schemaVersion": 1,
+    "plugins": [
+      {
+        "name": "zero.paper",
+        "version": "1.3.0",
+        "author": "Zero",
+        "permissions": [
+          "system.wallpaper"
+        ],
+        "description": "Test",
+        "repository": "https://github.com/bells/zero",
+        "sha256": "dd69c93b8434e36776a5c85ca9931c5775d3e16ab15edb9aee5b2f71e145788d",
+        "publisherSignature": {
+          "schemaVersion": 1,
+          "keyId": "fixture",
+          "pluginId": "zero.paper",
+          "pluginVersion": "1.3.0",
+          "sha256": "dd69c93b8434e36776a5c85ca9931c5775d3e16ab15edb9aee5b2f71e145788d",
+          "signature": "cfF4DrmbkWZ5WlRoQDYEqtzfgK51o6ZzvtiO+ktQ2jtqgGP3p4z7MZrl1+1gFMA3x7BHpr9nseR0s6ZeuBWQDg=="
+        },
+        "releaseUrl": "https://github.com/bells/zero/releases/tag/paper-v1.3.0",
+        "downloadUrl": "https://github.com/bells/zero/releases/download/paper-v1.3.0/zero.paper-1.3.0.zplugin"
+      }
+    ],
+    "catalog": [
+      {
+        "name": "zero.paper",
+        "displayName": "Paper",
+        "version": "1.3.0",
+        "description": {
+          "zh": "浏览与设置必应壁纸",
+          "en": "Browse and apply Bing wallpapers"
+        },
+        "unavailableReason": {
+          "zh": "等待独立插件包发布与平台验收",
+          "en": "Awaiting independent package release and platform verification"
+        }
+      }
+    ],
+    "historySha256": "2b1e849575092e3de43afe7e870eac301cfb16278c0023fb88f483432e089d7d"
+  },
+  "shard": {
+    "schemaVersion": 1,
+    "pluginId": "zero.paper",
+    "releases": [
+      {
+        "manifest": {
+          "schemaVersion": 2,
+          "name": "zero.paper",
+          "id": "zero.paper",
+          "displayName": "Paper",
+          "description": "Test",
+          "author": "Zero",
+          "version": "1.3.0",
+          "engines": {
+            "zero": ">=0.2.0 <0.3.0",
+            "api": "^1.0.0"
+          },
+          "platforms": [
+            "macos",
+            "windows"
+          ],
+          "runtime": "webview",
+          "main": "index.html",
+          "permissions": [
+            "system.wallpaper"
+          ],
+          "requiredCapabilities": [
+            {
+              "id": "system.wallpaper",
+              "version": "^1.0.0"
+            }
+          ],
+          "contributes": {
+            "views": [
+              {
+                "id": "zero.paper.main",
+                "title": "Paper",
+                "surface": "main"
+              }
+            ]
+          },
+          "activationEvents": [
+            "onView:zero.paper.main"
+          ]
+        },
+        "tag": "paper-v1.3.0",
+        "sha256": "dd69c93b8434e36776a5c85ca9931c5775d3e16ab15edb9aee5b2f71e145788d",
+        "publisherSignature": {
+          "schemaVersion": 1,
+          "keyId": "fixture",
+          "pluginId": "zero.paper",
+          "pluginVersion": "1.3.0",
+          "sha256": "dd69c93b8434e36776a5c85ca9931c5775d3e16ab15edb9aee5b2f71e145788d",
+          "signature": "cfF4DrmbkWZ5WlRoQDYEqtzfgK51o6ZzvtiO+ktQ2jtqgGP3p4z7MZrl1+1gFMA3x7BHpr9nseR0s6ZeuBWQDg=="
+        },
+        "channel": "stable",
+        "withdrawn": false,
+        "emergencyDisabled": false
+      },
+      {
+        "manifest": {
+          "schemaVersion": 2,
+          "name": "zero.paper",
+          "id": "zero.paper",
+          "displayName": "Paper",
+          "description": "Test",
+          "author": "Zero",
+          "version": "1.2.0",
+          "engines": {
+            "zero": ">=0.1.3 <0.2.0",
+            "api": "^1.0.0"
+          },
+          "platforms": [
+            "macos",
+            "windows"
+          ],
+          "runtime": "webview",
+          "main": "index.html",
+          "permissions": [
+            "system.wallpaper"
+          ],
+          "requiredCapabilities": [
+            {
+              "id": "system.wallpaper",
+              "version": "^1.0.0"
+            }
+          ],
+          "contributes": {
+            "views": [
+              {
+                "id": "zero.paper.main",
+                "title": "Paper",
+                "surface": "main"
+              }
+            ]
+          },
+          "activationEvents": [
+            "onView:zero.paper.main"
+          ]
+        },
+        "tag": "paper-v1.2.0",
+        "sha256": "6dec02a9fbfb84a963e3ca4ab0059b9023bed65ec01734470ca2918553665814",
+        "publisherSignature": {
+          "schemaVersion": 1,
+          "keyId": "fixture",
+          "pluginId": "zero.paper",
+          "pluginVersion": "1.2.0",
+          "sha256": "6dec02a9fbfb84a963e3ca4ab0059b9023bed65ec01734470ca2918553665814",
+          "signature": "q9k78nKbGZQwxYxFSl444r9KS1wBHRpwwhg7D2tJM/myvO0JuoHH6Z0lYVDjsIouyOvmtuEFvp/pDlD0z1yZBw=="
+        },
+        "channel": "stable",
+        "withdrawn": false,
+        "emergencyDisabled": false
+      }
+    ]
+  },
+  "cases": [
+    {
+      "host": "0.1.5",
+      "wallpaper": true,
+      "selection": {
+        "pluginId": "zero.paper",
+        "installedVersion": "1.0.0",
+        "candidate": {
+          "version": "1.2.0",
+          "sha256": "6dec02a9fbfb84a963e3ca4ab0059b9023bed65ec01734470ca2918553665814"
+        },
+        "latest": {
+          "version": "1.3.0",
+          "sha256": "dd69c93b8434e36776a5c85ca9931c5775d3e16ab15edb9aee5b2f71e145788d"
+        },
+        "issues": [
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.2.0 <0.3.0",
+            "actual": "0.1.5"
+          }
+        ]
+      }
+    },
+    {
+      "host": "0.1.5",
+      "wallpaper": false,
+      "selection": {
+        "pluginId": "zero.paper",
+        "installedVersion": "1.0.0",
+        "candidate": null,
+        "latest": {
+          "version": "1.3.0",
+          "sha256": "dd69c93b8434e36776a5c85ca9931c5775d3e16ab15edb9aee5b2f71e145788d"
+        },
+        "issues": [
+          {
+            "code": "capability.missing",
+            "condition": "system.wallpaper",
+            "required": "^1.0.0",
+            "actual": null
+          },
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.2.0 <0.3.0",
+            "actual": "0.1.5"
+          }
+        ]
+      }
+    },
+    {
+      "host": "0.2.0",
+      "wallpaper": true,
+      "selection": {
+        "pluginId": "zero.paper",
+        "installedVersion": "1.3.0",
+        "candidate": null,
+        "latest": {
+          "version": "1.3.0",
+          "sha256": "dd69c93b8434e36776a5c85ca9931c5775d3e16ab15edb9aee5b2f71e145788d"
+        },
+        "issues": []
+      }
+    }
+  ]
+}

@@ -6,8 +6,11 @@ fn repository_market_index_is_accepted_by_host() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../market.json"),
     )
     .expect("the default market URL must have a repository index");
+    // Exercise what a v1 client reads, without fetching the optional history.
+    let mut legacy: serde_json::Value = serde_json::from_str(&json).unwrap();
+    legacy.as_object_mut().unwrap().remove("historySha256");
     let snapshot = PluginMarketCache::new(DEFAULT_PLUGIN_MARKET_URL)
-        .refresh_from_json(&json)
+        .refresh_from_json(&legacy.to_string())
         .expect("repository index must be accepted by the host");
     assert_eq!(snapshot.schema_version, 1);
     assert!(!snapshot.stale);

@@ -28,21 +28,25 @@ use crate::plugins::contracts::{
     PluginLifecycleResult, PluginMarketEntry, PluginPackageValidationReport, PluginRecord,
     SetPluginEnabledInput, ValidatePluginPackageInput,
 };
-use crate::plugins::market::{fetch_market_json, PluginMarketSnapshot, PluginMarketState};
+use crate::plugins::market::{PluginMarketSnapshot, PluginMarketState};
 use crate::plugins::package::{download_package_to_staging, PluginPackageDownloadRequest};
 use crate::plugins::registry::PluginRegistryState;
 
 #[tauri::command]
 pub async fn refresh_plugin_market(
     state: State<'_, PluginMarketState>,
+    registry_state: State<'_, PluginRegistryState>,
 ) -> Result<PluginMarketSnapshot, String> {
-    let source_url = state.source_url().map_err(|error| error.message)?;
-    let market_json = fetch_market_json(&source_url)
-        .await
-        .map_err(|error| error.message)?;
-
+    let installed = registry_state.with_registry(|registry| {
+        Ok(registry
+            .records()
+            .iter()
+            .map(|record| (record.name.clone(), record.version.clone()))
+            .collect())
+    })?;
     state
-        .refresh_from_json(&market_json)
+        .refresh(installed)
+        .await
         .map_err(|error| error.message)
 }
 

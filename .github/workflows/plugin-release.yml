@@ -1,0 +1,42 @@
+name: Prepare independent Zero plugin
+
+on:
+  push:
+    tags: ["snap-v*", "awake-v*", "paper-v*", "launch-v*", "file-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5
+        with:
+          run_install: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Check tag, test and prepare one plugin
+        shell: bash
+        run: |
+          tool="${GITHUB_REF_NAME%%-v*}"
+          pnpm plugin check "$tool" "$GITHUB_REF_NAME"
+          package_dir="$(node scripts/plugin-packages/tools.mjs path "$tool")"
+          pnpm --dir "$package_dir" install --frozen-lockfile --ignore-scripts
+          pnpm exec tsc -p "$package_dir/tsconfig.json"
+          shopt -s nullglob
+          tests=(tests/integration/extensionHost/"$tool"*.test.mjs)
+          if ((${#tests[@]})); then node --test "${tests[@]}"; fi
+          pnpm plugin build "$tool" build/release
+          node scripts/plugin-packages/plugin.mjs release "$tool" "$GITHUB_REF_NAME" build/release/*.zplugin > build/release/plan.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zero-plugin-${{ github.ref_name }}
+          path: build/release/
+          if-no-files-found: error

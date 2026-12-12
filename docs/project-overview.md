@@ -35,6 +35,7 @@ Zero 是跨平台桌面工具箱，从状态栏 / 系统托盘快速使用独立
 | 反馈运行、许可、审核与部署门禁 | [feedback/README.md](../feedback/README.md) |
 | 插件协议与开发 | [Protocol v1 状态](plugins/protocol-v1.md)、[MVP 协议](plugins/mvp-plugin-protocol.md)、[开发指南](plugins/developer-guide.md) |
 | 插件与桌面打包 | [插件发布](plugins/publishing-github-releases.md)、[桌面打包](packaging.md) |
+| 独立更新设计（待实施） | [术语](../CONTEXT.md)、[版本选择与回滚](adr/0001-independent-plugin-updates.md)、[发行历史](adr/0002-plugin-release-history.md)、[宿主升级与预装](adr/0003-host-upgrades-and-preinstalled-plugins.md) |
 | File 引擎与诊断 | [离线引擎](plugins/zero-file-offline-engines.md)、[诊断指南](diagnostics.md) |
 | 图标与截图编辑器 | [图标系统](icon-system.md)、[截图编辑器地图](../src/plugins/screenshot/capture/README.md) |
 

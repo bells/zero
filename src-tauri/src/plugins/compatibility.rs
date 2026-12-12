@@ -42,6 +42,24 @@ pub fn check_manifest_for_host_with_capabilities(
     web_enabled: bool,
     capabilities: &[super::capabilities::HostCapability],
 ) -> CompatibilityReport {
+    check_manifest_for_build(
+        value,
+        host,
+        API_VERSION,
+        platform,
+        web_enabled,
+        capabilities,
+    )
+}
+
+pub(super) fn check_manifest_for_build(
+    value: &Value,
+    host: &str,
+    api: &str,
+    platform: &str,
+    web_enabled: bool,
+    capabilities: &[super::capabilities::HostCapability],
+) -> CompatibilityReport {
     if let Some(schema) = value.get("schemaVersion") {
         if schema.as_f64() != Some(2.0) {
             return CompatibilityReport {
@@ -57,7 +75,7 @@ pub fn check_manifest_for_host_with_capabilities(
             };
         }
         let mut report =
-            check_web_manifest_with_capabilities(value, host, API_VERSION, platform, capabilities);
+            check_web_manifest_with_capabilities(value, host, api, platform, capabilities);
         if value
             .get("background")
             .is_some_and(|background| !background.is_null())

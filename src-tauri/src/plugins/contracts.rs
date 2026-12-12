@@ -257,6 +257,8 @@ pub struct PluginMarketEntry {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginMarketIndex {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history_sha256: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub catalog: Vec<PluginMarketCatalogEntry>,
     pub schema_version: u16,

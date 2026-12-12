@@ -1,20 +1,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {randomUUID} from "node:crypto";
-import {fileURLToPath, pathToFileURL} from "node:url";
+import {pathToFileURL} from "node:url";
 import JSZip from "jszip";
 
 import {buildPluginPackage, checkPluginPackage} from "./build.mjs";
+import {checkVersion, root, tools} from "./versions.mjs";
 
-const root = fileURLToPath(new URL("../../", import.meta.url));
 const sdkRoot = path.join(root, "src/sdk");
-const tools = Object.freeze({
-  snap: "screenshot",
-  awake: "caffeine",
-  paper: "bingWallpaper",
-  launch: "quickLauncher",
-  file: "file",
-});
 const maxArchiveBytes = 16 * 1024 * 1024;
 
 function developmentManifest(manifest) {
@@ -56,8 +49,7 @@ async function writeJson(output, data) {
 
 async function buildTool(tool, outputDir) {
   const pluginRoot = path.join(root, "src/plugins", tools[tool], "package");
-  const manifest = JSON.parse(await fs.readFile(path.join(pluginRoot, "manifest.json"), "utf8"));
-  if (manifest.id !== `zero.${tool}`) throw new Error(`Unexpected manifest ID for ${tool}`);
+  await checkVersion(tool);
   const archive = await buildPluginPackage({pluginRoot, sdkRoot, outputDir: path.join(outputDir, "archives")});
   const zip = await JSZip.loadAsync(await fs.readFile(archive.output));
   const manifestOptions = {date: zip.file("manifest.json").date, unixPermissions: 0o100644};

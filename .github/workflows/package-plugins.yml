@@ -11,6 +11,7 @@ on:
       - "scripts/lib/plugin-protocol.mjs"
       - "scripts/plugin-packages/**"
       - "src/plugins/*/package/**"
+      - "src/plugins/*/metadata.json"
       - "src/sdk/**"
       - "tests/integration/pluginPackages/**"
   push:

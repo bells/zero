@@ -9,16 +9,24 @@ const githubUrl = z.url().refine(value => {
   const url = new URL(value);
   return url.protocol === 'https:' && url.hostname === 'github.com' && !url.username && !url.password && !url.search && !url.hash;
 }, 'Expected an exact HTTPS GitHub URL');
-const entry = z.object({ name: z.string(), version: z.string(), author: z.string(),
+const officialId = z.enum(['zero.snap','zero.awake','zero.paper','zero.launch','zero.file']);
+const stableVersion = z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+const entry = z.object({ name: officialId, version: stableVersion, author: z.string(),
   repository: githubUrl, releaseUrl: githubUrl, downloadUrl: githubUrl.refine(value => value.endsWith('.zplugin')),
   sha256: z.string().regex(/^[a-f0-9]{64}$/), publisherSignature: signature,
   permissions: z.array(z.string()), description: z.string().optional(), installedVersion: z.string().nullish(),
 }).refine(value => value.publisherSignature.pluginId === value.name && value.publisherSignature.pluginVersion === value.version
   && value.publisherSignature.sha256 === value.sha256, 'Signature envelope must identify the exact package');
-const tool = z.object({ name: z.string().regex(/^zero\.[a-z][a-z0-9-]*$/), displayName: z.string().min(1).max(128),
-  version: z.string().regex(/^\d+\.\d+\.\d+$/), description: localized, unavailableReason: localized }).strict();
-export const pluginMarketSchema = z.object({ schemaVersion: z.literal(1), plugins: z.array(entry).max(1000),
+const tool = z.object({ name: officialId, displayName: z.string().min(1).max(128),
+  version: stableVersion, description: localized, unavailableReason: localized }).strict();
+export const pluginMarketSchema = z.object({ schemaVersion: z.literal(1), historySha256: z.string().regex(/^[a-f0-9]{64}$/).optional(), plugins: z.array(entry).max(1000),
   catalog: z.array(tool).max(1000), updatedAt: z.string().optional() }).strict().superRefine((market, context) => {
+  for (const release of market.plugins) {
+    if (!market.catalog.some(tool => tool.name === release.name && tool.version === release.version)
+      || release.downloadUrl.includes('/plugin-preview-') || release.downloadUrl.includes('/example.')) {
+      context.addIssue({ code: 'custom', message: 'Expected a matching official release' });
+    }
+  }
   for (const group of [market.plugins, market.catalog]) {
     const ids = new Set<string>();
     for (const item of group) {

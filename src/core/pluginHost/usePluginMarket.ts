@@ -39,17 +39,21 @@ export function usePluginMarket(
     setState((current) => marketRefreshStarted(current));
     try {
       const entries = await service.listMarketPlugins();
-      const snapshot: PluginMarketSnapshot = {
-        sourceUrl: "",
-        schemaVersion: 1,
-        entries,
-        stale: true,
-      };
-      setState((current) => ({
-        ...marketRefreshSucceeded({...snapshot, catalog: current.catalog}),
-        sourceUrl: current.sourceUrl,
-        updatedAt: current.updatedAt,
-      }));
+      setState((current) => {
+        const selections = current.selections.filter((item) => {
+          const entry = entries.find(candidate => candidate.name === item.pluginId);
+          return !entry || (entry.installedVersion ?? null) === item.installedVersion;
+        });
+        return marketRefreshSucceeded({
+          sourceUrl: current.sourceUrl ?? "",
+          schemaVersion: 1,
+          updatedAt: current.updatedAt,
+          catalog: current.catalog,
+          entries,
+          selections,
+          stale: current.stale,
+        });
+      });
       return entries;
     } catch (error) {
       setState((current) => marketRefreshFailed(current, error));

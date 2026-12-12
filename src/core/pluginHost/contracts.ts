@@ -152,13 +152,35 @@ export interface PluginMarketEntry {
 }
 
 export interface PluginMarketIndex {
+  historySha256?: string;
   catalog?: PluginMarketCatalogEntry[];
   schemaVersion: 1;
   plugins: PluginMarketEntry[];
   updatedAt?: string;
 }
 
+export interface PluginVersionRef {
+  version: string;
+  sha256: string;
+}
+
+export interface PluginVersionIssue {
+  code: string;
+  condition: string;
+  required: string;
+  actual: string | null;
+}
+
+export interface PluginVersionSelection {
+  pluginId: string;
+  installedVersion: string | null;
+  candidate: PluginVersionRef | null;
+  latest: PluginVersionRef | null;
+  issues: PluginVersionIssue[];
+}
+
 export interface PluginMarketSnapshot {
+  selections: PluginVersionSelection[];
   catalog?: PluginMarketCatalogEntry[];
   sourceUrl: string;
   schemaVersion: 1;

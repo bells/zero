@@ -65,7 +65,7 @@ test("preview index binds each tag URL to the actual downloadable package bytes"
       assert.equal(entry.publisherSignature, undefined);
     }
     await assert.rejects(createPreviewIndex(output, "bells/zero", "bad/path"), /Invalid release tag/);
-    await rm(path.join(previewRoot, "example.file-0.1.0.zplugin"));
+    await rm(path.join(previewRoot, `example.file-${catalog.find(item => item.name === "zero.file").version}.zplugin`));
     await assert.rejects(createPreviewIndex(output, "bells/zero", "plugin-preview-123-1"), /Missing preview archive/);
   } finally {
     await rm(output, {recursive: true, force: true});
