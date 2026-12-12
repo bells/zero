@@ -32,22 +32,109 @@ use crate::plugins::market::{PluginMarketSnapshot, PluginMarketState};
 use crate::plugins::package::{download_package_to_staging, PluginPackageDownloadRequest};
 use crate::plugins::registry::PluginRegistryState;
 
+use crate::plugins::updates::{self, checks::UpdateChecks};
+
+fn management(label: &str) -> Result<(), String> {
+    if label != "main" {
+        return Err("caller.denied".into());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn refresh_plugin_market(
-    state: State<'_, PluginMarketState>,
-    registry_state: State<'_, PluginRegistryState>,
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
 ) -> Result<PluginMarketSnapshot, String> {
-    let installed = registry_state.with_registry(|registry| {
-        Ok(registry
-            .records()
-            .iter()
-            .map(|record| (record.name.clone(), record.version.clone()))
-            .collect())
-    })?;
-    state
-        .refresh(installed)
-        .await
-        .map_err(|error| error.message)
+    management(window.label())?;
+    app.state::<UpdateChecks>()
+        .check(&app, true)
+        .await?
+        .ok_or("updates.check".into())
+}
+
+#[tauri::command]
+pub async fn get_plugin_updates(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+) -> Result<updates::Status, String> {
+    if window.label() != "tray" {
+        management(window.label())?;
+    }
+    run_plugin_worker(app, |app| {
+        let checks = app.state::<UpdateChecks>().snapshot()?;
+        app.state::<PluginRegistryState>()
+            .read_registry(|r| r.status(checks))
+    })
+    .await
+}
+
+#[derive(serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum Preference {
+    Automatic {
+        enabled: bool,
+    },
+    Skip {
+        target: updates::Target,
+        skipped: bool,
+    },
+}
+#[tauri::command]
+pub async fn set_plugin_update_preference(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    input: Preference,
+) -> Result<(), String> {
+    management(window.label())?;
+    run_plugin_worker(app, move |app| {
+        let state = app.state::<UpdateChecks>();
+        match input {
+            Preference::Automatic { enabled } => state.change(|s| s.paused = !enabled)?,
+            Preference::Skip { target, skipped } => {
+                let checks = state.snapshot()?;
+                if !app
+                    .state::<PluginRegistryState>()
+                    .read_registry(|r| r.status(checks).candidates.contains(&target))?
+                {
+                    return Err("updates.stale".into());
+                }
+                state.change(|s| {
+                    if skipped {
+                        s.skipped.insert(target.plugin_id, target.version);
+                    } else {
+                        s.skipped.remove(&target.plugin_id);
+                    }
+                })?;
+            }
+        }
+        updates::notify(app);
+        Ok(())
+    })
+    .await
+}
+#[tauri::command]
+pub async fn update_plugins(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    requests: Vec<updates::Request>,
+) -> Result<Vec<updates::Outcome>, String> {
+    management(window.label())?;
+    updates::submit(app, requests).await
+}
+
+#[test]
+fn update_commands_require_management_window() {
+    assert!(management("main").is_ok());
+    for label in [
+        "about",
+        "tray",
+        "plugin-test",
+        "zero-file-engine",
+        "preferences",
+    ] {
+        assert!(management(label).is_err());
+    }
 }
 
 #[tauri::command]
@@ -85,7 +172,7 @@ pub fn get_plugin_registry_snapshot(
     })
 }
 
-fn publish_registry(app: &tauri::AppHandle, ids: Vec<String>, reason: &str) {
+pub(crate) fn publish_registry(app: &tauri::AppHandle, ids: Vec<String>, reason: &str) {
     #[cfg(target_os = "macos")]
     let _ = crate::services::app_menu::refresh(app);
     if let Ok(revision) = app
@@ -105,9 +192,11 @@ fn publish_registry(app: &tauri::AppHandle, ids: Vec<String>, reason: &str) {
 
 #[tauri::command]
 pub async fn validate_plugin_package(
+    window: tauri::WebviewWindow,
     input: ValidatePluginPackageInput,
     app: tauri::AppHandle,
 ) -> Result<PluginPackageValidationReport, String> {
+    management(window.label())?;
     run_plugin_worker(app, move |_| {
         let mut report = crate::plugins::package::validate_zplugin_package(std::path::Path::new(
             &input.package_path,
@@ -140,9 +229,11 @@ pub async fn validate_plugin_package(
 
 #[tauri::command]
 pub async fn install_plugin_package(
+    window: tauri::WebviewWindow,
     input: InstallPluginPackageInput,
     app: tauri::AppHandle,
 ) -> Result<PluginRecord, String> {
+    management(window.label())?;
     run_plugin_worker(app, move |app| {
         let intake = app
             .state::<PluginRegistryState>()
@@ -202,9 +293,11 @@ pub async fn install_plugin_package(
 
 #[tauri::command]
 pub async fn install_market_plugin(
+    window: tauri::WebviewWindow,
     input: InstallMarketPluginInput,
     app: tauri::AppHandle,
 ) -> Result<PluginRecord, String> {
+    management(window.label())?;
     let mut nonce = [0_u8; 16];
     getrandom::fill(&mut nonce)
         .map_err(|_| "Could not allocate plugin staging identity".to_string())?;
@@ -284,9 +377,11 @@ pub async fn install_market_plugin(
 
 #[tauri::command]
 pub async fn uninstall_plugin(
+    window: tauri::WebviewWindow,
     input: PluginIdentityInput,
     app: tauri::AppHandle,
 ) -> Result<PluginLifecycleResult, String> {
+    management(window.label())?;
     run_plugin_worker(app, move |app| {
         let operation_name = input.name.clone();
         app.state::<crate::plugins::lifecycle::LifecycleCoordinator>()
@@ -309,13 +404,24 @@ pub async fn uninstall_plugin(
 
 #[tauri::command]
 pub async fn set_plugin_enabled(
+    window: tauri::WebviewWindow,
     input: SetPluginEnabledInput,
     app: tauri::AppHandle,
 ) -> Result<PluginRecord, String> {
+    management(window.label())?;
     run_plugin_worker(app, move |app| {
         let operation_name = input.name.clone();
         app.state::<crate::plugins::lifecycle::LifecycleCoordinator>()
             .run(&operation_name, || {
+                if input.enabled && updates::enable_if_pending(app, &input.name)? {
+                    return app.state::<PluginRegistryState>().with_registry(|r| {
+                        r.records()
+                            .iter()
+                            .find(|r| r.name == input.name)
+                            .cloned()
+                            .ok_or("updates.stale".into())
+                    });
+                }
                 if !input.enabled {
                     crate::plugins::web_runtime::revoke(app, &input.name)
                         .map_err(|error| error.code)?;
@@ -342,7 +448,11 @@ pub async fn set_plugin_enabled(
 }
 
 #[tauri::command]
-pub async fn restore_bundled_plugins(app: tauri::AppHandle) -> Result<Vec<PluginRecord>, String> {
+pub async fn restore_bundled_plugins(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<Vec<PluginRecord>, String> {
+    management(window.label())?;
     run_plugin_worker(app, move |app| {
         let bundled = crate::bundled_metadata::manifests();
         app.state::<crate::plugins::lifecycle::LifecycleCoordinator>()

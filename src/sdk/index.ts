@@ -10,6 +10,7 @@ export { compareCapabilities } from "./capabilities.js";
 export interface PluginTransport {
   readonly session: Readonly<PluginSessionInfo>;
   ready(): Promise<PluginSessionInfo>;
+  activated?(): Promise<void>;
   request(request: PluginRequest): Promise<PluginResponse>;
   upload?(request: PluginRequest, bytes: Uint8Array): Promise<PluginResponse>;
   cancel(request: PluginRequest): Promise<void>;
@@ -235,6 +236,7 @@ export function registerPlugin(definition: ZeroPluginDefinition, transport?: Plu
       activated = true;
       await definition.activate(context);
       if (disposed) return failure("session.disposed");
+      await connection.activated?.();
       return { ok: true, value: context };
     } catch (error: unknown) {
       dispose();

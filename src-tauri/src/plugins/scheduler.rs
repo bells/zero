@@ -175,6 +175,33 @@ impl Scheduler {
         self.prepare_transaction(|state| cancel_state(state, owner, task_id))
     }
 
+    // Keep receipts, retry identity and deadlines. An occurrence that is
+    // already running owns its generation until it has actually finished.
+    pub(crate) fn rebind(&self, from: &Owner, to: &Owner, events: &[String]) -> Result<()> {
+        self.transaction(|state| {
+            for task in state.tasks.iter_mut().filter(|t| t.owner == *from) {
+                if task.status == Status::InFlight {
+                    return Err(SchedulerError::Busy);
+                }
+                if from.plugin_id != to.plugin_id || !events.contains(&task.schedule.event_id) {
+                    return Err(SchedulerError::Invalid);
+                }
+                let generation = state.next_generation;
+                state.next_generation = generation
+                    .checked_add(1)
+                    .filter(|n| *n <= SAFE_INTEGER)
+                    .ok_or(SchedulerError::Quota)?;
+                task.owner = to.clone();
+                task.generation = generation;
+                if let Some(o) = &mut task.occurrence {
+                    o.owner = to.clone();
+                    o.generation = generation;
+                }
+            }
+            Ok(())
+        })
+    }
+
     pub fn revoke(&self, owner: &Owner) -> Result<usize> {
         validate_owner(owner, false)?;
         self.transaction(|state| {
@@ -186,6 +213,16 @@ impl Scheduler {
     }
 
     /// Persist before handing work to the host. A missed deadline is one event.
+    pub(crate) fn busy(&self, id: &str) -> bool {
+        self.state
+            .lock()
+            .map(|s| {
+                s.tasks
+                    .iter()
+                    .any(|t| t.owner.plugin_id == id && t.status == Status::InFlight)
+            })
+            .unwrap_or(true)
+    }
     pub fn claim_due(&self, now_ms: u64) -> Result<Option<Occurrence>> {
         self.claim_due_excluding(now_ms, &[])
     }

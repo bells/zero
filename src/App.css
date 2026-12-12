@@ -4094,3 +4094,21 @@ input:focus-visible {
   text-align: center;
   pointer-events: none;
 }
+
+.plugin-updates .preferences-setting-row,
+.plugin-updates .preferences-row-actions {
+  flex-wrap: wrap;
+}
+.plugin-updates .preferences-setting-copy {
+  min-width: min(180px, 100%);
+  overflow-wrap: anywhere;
+}
+.plugin-updates select {
+  min-height: 30px;
+  padding: 0 6px;
+  border: 1px solid #c8ceca;
+  border-radius: 6px;
+  background: #fff;
+  color: #202823;
+  font: inherit;
+}

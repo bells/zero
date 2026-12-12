@@ -147,6 +147,14 @@ impl DocumentState {
         }
     }
 
+    pub(crate) fn busy(&self, id: &str) -> bool {
+        self.lock()
+            .map(|s| {
+                s.active.as_ref().is_some_and(|j| j.owner.plugin == id)
+                    || s.jobs.values().any(|j| j.owner.plugin == id)
+            })
+            .unwrap_or(true)
+    }
     pub(crate) fn revoke(&self, plugin: &str) {
         if let Ok(mut runtime) = self.lock() {
             runtime

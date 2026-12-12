@@ -205,8 +205,14 @@ pub fn run() {
     let tauri_setup_started = performance_trace.begin();
     #[cfg(target_os = "macos")]
     let builder = builder.manage(services::app_menu::AppMenuState::default());
+    let market = plugins::market::PluginMarketState::default();
+    let checks = plugins::updates::checks::UpdateChecks::initialize(
+        &plugins::registry::PluginRegistry::default_root(),
+        &market,
+    );
     let app = builder
-        .manage(plugins::market::PluginMarketState::default())
+        .manage(market)
+        .manage(checks)
         .manage(services::status_bar::StatusBarState::default())
         .manage(services::tray_panel::TrayPanelState::default())
         .manage(services::popover::PopoverState::default())
@@ -252,7 +258,7 @@ pub fn run() {
             #[cfg(all(target_os = "windows", feature = "bundled-tools"))]
             services::ocr::configure_windows(app.handle());
             bundled_plugins::register_diagnostics(app.handle());
-            plugins::background_runtime::initialize(app.handle());
+            plugins::updates::initialize(app.handle());
             services::tray_panel::register(app.handle());
             #[cfg(feature = "bundled-tools")]
             services::global_shortcuts::initialize(app.handle());
@@ -338,6 +344,9 @@ pub fn run() {
             commands::app::update_tray_layout,
             commands::app::show_preferences_window,
             commands::plugins::refresh_plugin_market,
+            commands::plugins::get_plugin_updates,
+            commands::plugins::set_plugin_update_preference,
+            commands::plugins::update_plugins,
             commands::plugins::list_market_plugins,
             commands::plugins::list_plugins,
             commands::plugins::get_plugin_registry_snapshot,
@@ -345,6 +354,7 @@ pub fn run() {
             commands::plugins::get_plugin_host_capabilities,
             plugins::web_runtime::open_plugin_view,
             plugins::web_runtime::plugin_session_ready,
+            plugins::web_runtime::plugin_activation_complete,
             plugins::web_runtime::plugin_invoke,
             plugins::web_runtime::plugin_cancel,
             #[cfg(all(target_os = "macos", feature = "screen-capture"))]

@@ -19,6 +19,7 @@ const sources = [
   "src/core/pluginHost/pluginHostModel.ts",
   "src/core/pluginHost/pluginHostServiceCore.ts",
   "src/core/pluginHost/pluginMarketModel.ts",
+  "src/core/pluginHost/pluginUpdates.ts",
   "src/core/pluginHost/pluginModule.ts",
   "src/core/pluginHost/pluginModuleRegistry.ts",
   "src/core/pluginHost/pluginTypes.ts",

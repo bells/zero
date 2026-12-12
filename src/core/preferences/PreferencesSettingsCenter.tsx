@@ -93,8 +93,11 @@ export function PreferencesSettingsCenter({
     [localizedPlugins],
   );
   const destinations = useMemo(
-    () => createPreferencesDestinations(tools, translateNavigation),
-    [tools, translateNavigation],
+    () => createPreferencesDestinations(tools, translateNavigation).map(item =>
+      item.id === "extensions" && (pluginHost.updates.count || pluginHost.updates.state?.blocked.length)
+        ? { ...item, title: item.title + (pluginHost.updates.count ? ` (${pluginHost.updates.count})` : "") + (pluginHost.updates.state?.blocked.length ? " ⚠" : "") }
+        : item),
+    [tools, translateNavigation, pluginHost.updates.count, pluginHost.updates.state?.blocked.length],
   );
   const settingIndex = useMemo(
     () => createPreferencesSettingIndex({ destinations, tools, t: translateNavigation, additionalSettings }),

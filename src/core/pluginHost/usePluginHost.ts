@@ -1,3 +1,4 @@
+import { usePluginUpdates } from "./usePluginUpdates";
 import { listen } from "@tauri-apps/api/event";
 import { createRegistryRefresh } from "./registryRefresh";
 import type { PluginRegistrySnapshot, PluginRegistryChanged } from "./protocol/contracts";
@@ -26,6 +27,7 @@ export interface PluginHostLifecycleService {
 export function usePluginHost(
   service: PluginHostLifecycleService = pluginHostService,
 ) {
+  const updates = usePluginUpdates();
   const [records, setRecords] = useState<PluginRecord[]>([]);
   const [selectedPluginName, setSelectedPluginName] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -119,6 +121,7 @@ export function usePluginHost(
 
   return {
     ...hostState,
+    updates,
     reload: loadPlugins,
     setSelectedPluginName,
     setPluginEnabled,

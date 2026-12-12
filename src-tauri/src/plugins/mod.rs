@@ -28,3 +28,4 @@ pub mod capture_runtime;
 #[cfg(all(target_os = "macos", feature = "file-engine", debug_assertions))]
 pub mod document_runtime;
 pub mod media_runtime;
+pub mod updates;

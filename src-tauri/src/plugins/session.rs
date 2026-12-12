@@ -39,6 +39,7 @@ pub struct Session {
     pub window_label: String,
     created: Instant,
     ready: bool,
+    activated: bool,
     in_flight: HashMap<String, Instant>,
     completed: VecDeque<(String, Instant)>,
     #[cfg(target_os = "macos")]
@@ -100,6 +101,7 @@ impl Sessions {
                 window_label: format!("plugin-{id}"),
                 created: now,
                 ready: false,
+                activated: false,
                 in_flight: HashMap::new(),
                 completed: VecDeque::new(),
                 #[cfg(target_os = "macos")]
@@ -191,6 +193,28 @@ impl Sessions {
         Ok(session)
     }
 
+    pub(crate) fn busy(&self, id: &str) -> bool {
+        self.sessions.values().any(|s| s.owner.plugin_id == id)
+    }
+    pub(crate) fn activated(
+        &mut self,
+        id: &str,
+        caller: &str,
+        generation: u64,
+    ) -> Result<(), PluginError> {
+        let session = self.get(id, caller, generation)?;
+        if !session.ready || session.activated || !session.owner.permissions.is_empty() {
+            return Err(error("session.stale"));
+        }
+        self.sessions
+            .get_mut(id)
+            .ok_or_else(|| error("session.stale"))?
+            .activated = true;
+        Ok(())
+    }
+    pub(crate) fn is_activated(&self, id: &str) -> Option<bool> {
+        self.sessions.get(id).map(|s| s.activated)
+    }
     pub fn find_view(&self, plugin: &str, view: &str) -> Option<(String, PluginSessionInfo)> {
         self.sessions
             .values()

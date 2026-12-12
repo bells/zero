@@ -49,6 +49,13 @@ pub(crate) fn owner_from_registry(
         .as_ref()
         .ok_or("Not a public Web plugin")?;
     if !record.enabled
+        || registry.updates.blocked(plugin, &record.version)
+        || registry.updates.recovering(plugin)
+        || !record
+            .manifest
+            .permissions
+            .iter()
+            .all(|p| record.approved_permissions.contains(p))
         || !super::compatibility::check_record(record).compatible
         || manifest.id != record.name
         || manifest.version != record.version
@@ -261,6 +268,19 @@ fn open_view(
         }
     });
     Ok(info)
+}
+
+#[tauri::command]
+pub fn plugin_activation_complete(
+    input: SessionBinding,
+    window: WebviewWindow,
+    state: tauri::State<'_, WebSessions>,
+) -> Result<(), PluginError> {
+    state
+        .0
+        .lock()
+        .map_err(|_| error("session.lock"))?
+        .activated(&input.session_id, window.label(), input.generation)
 }
 
 #[tauri::command]

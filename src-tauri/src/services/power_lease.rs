@@ -335,6 +335,19 @@ impl PowerLeaseState {
         store.leases.remove(&id);
         Ok(())
     }
+    pub(crate) fn busy(&self, id: &str) -> bool {
+        self.leases
+            .lock()
+            .map(|s| {
+                s.tasks
+                    .iter()
+                    .any(|(o, t)| o.plugin_id == id && !t.worker.finished())
+                    || s.leases
+                        .values()
+                        .any(|l| l.owner.plugin_id == id && !l.worker.finished())
+            })
+            .unwrap_or(true)
+    }
     pub fn revoke(&self, plugin: &str) {
         if let Ok(mut store) = self.leases.lock() {
             store

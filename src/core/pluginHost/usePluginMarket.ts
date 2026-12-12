@@ -15,6 +15,7 @@ export interface PluginMarketService {
 }
 
 export function usePluginMarket(
+  cached: PluginMarketSnapshot | null | undefined,
   service: PluginMarketService = pluginHostService,
 ) {
   const [state, setState] = useState<PluginMarketState>(
@@ -33,7 +34,7 @@ export function usePluginMarket(
     }
   }, [service]);
 
-  useEffect(() => { void refresh().catch(() => undefined); }, [refresh]);
+  useEffect(() => { if (cached) setState(marketRefreshSucceeded(cached)); }, [cached]);
 
   const loadCached = useCallback(async () => {
     setState((current) => marketRefreshStarted(current));

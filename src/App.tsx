@@ -361,7 +361,11 @@ export function TrayPanelApp() {
           </div>
           <div className="tray-header-actions">
             <span className="shell-badge">
-              {visiblePlugins.length}/{totalPluginCount} {t("app.pluginCount")}
+              {pluginHost.updates.state?.blocked.length
+                ? (resolvedLanguage === "zh-CN" ? "插件已紧急停用" : "Plugin blocked")
+                : pluginHost.updates.count
+                  ? `${pluginHost.updates.count} ${resolvedLanguage === "zh-CN" ? "个可更新" : "updates"}`
+                  : <>{visiblePlugins.length}/{totalPluginCount} {t("app.pluginCount")}</>}
             </span>
             <button
               type="button"

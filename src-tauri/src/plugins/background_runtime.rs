@@ -171,6 +171,39 @@ fn store(app: &tauri::AppHandle, create: bool) -> Result<Option<Arc<Scheduler>>,
     *slot = Some(scheduler.clone());
     Ok(Some(scheduler))
 }
+pub(crate) struct UpdatePause<'a> {
+    runtime: tauri::State<'a, BackgroundRuntime>,
+    id: String,
+    was_blocked: bool,
+    pub scheduler: Option<Arc<Scheduler>>,
+}
+impl Drop for UpdatePause<'_> {
+    fn drop(&mut self) {
+        if !self.was_blocked {
+            let _ = self.runtime.revocations.allow(&self.id);
+        }
+        self.runtime.wake.notify_one();
+    }
+}
+pub(crate) fn pause_updates<'a>(
+    app: &'a tauri::AppHandle,
+    id: &str,
+) -> Result<UpdatePause<'a>, String> {
+    let runtime = app.state::<BackgroundRuntime>();
+    let scheduler = store(app, false).map_err(|e| e.code)?;
+    let was_blocked = !runtime
+        .revocations
+        .plugins
+        .lock()
+        .map_err(|_| "background.lock")?
+        .insert(id.into());
+    Ok(UpdatePause {
+        runtime,
+        id: id.into(),
+        was_blocked,
+        scheduler,
+    })
+}
 fn authorized_owner(app: &tauri::AppHandle, occurrence: &Occurrence) -> Result<(), PluginError> {
     if app
         .state::<BackgroundRuntime>()
@@ -283,8 +316,12 @@ fn tick(app: &tauri::AppHandle) -> Option<Duration> {
                 .map(|w| w.occurrence.owner.plugin_id.clone())
                 .collect::<Vec<_>>()
         };
-        excluded.extend(runtime.revocations.blocked().ok()?);
-        let occurrence = match scheduler.claim_due_excluding(wall_ms().ok()?, &excluded) {
+        let claim = {
+            let blocked = runtime.revocations.plugins.lock().ok()?;
+            excluded.extend(blocked.iter().cloned());
+            scheduler.claim_due_excluding(wall_ms().ok()?, &excluded)
+        };
+        let occurrence = match claim {
             Ok(Some(o)) => o,
             Ok(None) => break,
             Err(_) => {

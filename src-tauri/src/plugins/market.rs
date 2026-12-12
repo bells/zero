@@ -53,6 +53,7 @@ pub struct PluginMarketCache {
 }
 
 pub struct PluginMarketState {
+    notices: Mutex<Vec<super::updates::emergency::Notice>>,
     refresh_lock: tokio::sync::Mutex<()>,
     cache: Mutex<PluginMarketCache>,
 }
@@ -60,6 +61,7 @@ pub struct PluginMarketState {
 impl Default for PluginMarketState {
     fn default() -> Self {
         Self {
+            notices: Default::default(),
             refresh_lock: tokio::sync::Mutex::new(()),
             cache: Mutex::new(PluginMarketCache::new(configured_market_url(
                 std::env::var("ZERO_DEV_PLUGIN_MARKET").as_deref() == Ok("1"),
@@ -71,6 +73,18 @@ impl Default for PluginMarketState {
 }
 
 impl PluginMarketState {
+    pub(crate) fn restore(&self, snapshot: PluginMarketSnapshot) -> Result<(), String> {
+        self.cache
+            .lock()
+            .map_err(|_| "market.lock")?
+            .cached_snapshot = Some(snapshot);
+        Ok(())
+    }
+    pub(crate) fn take_notices(&self) -> Result<Vec<super::updates::emergency::Notice>, String> {
+        Ok(std::mem::take(
+            &mut *self.notices.lock().map_err(|_| "market.lock")?,
+        ))
+    }
     pub async fn refresh(
         &self,
         installed: std::collections::HashMap<String, String>,
@@ -80,7 +94,7 @@ impl PluginMarketState {
         let mut diagnostic = crate::services::diagnostics::Operation::new(None, "market");
         let result = tokio::time::timeout(
             std::time::Duration::from_secs(45),
-            history::load(source, installed),
+            history::load(source, installed, self),
         )
         .await
         .unwrap_or_else(|_| Err(market_error("market refresh timed out")));

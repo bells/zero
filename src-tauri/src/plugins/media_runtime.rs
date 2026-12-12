@@ -109,6 +109,12 @@ impl NativeMediaState {
             .insert(owner.plugin_id.clone(), Arc::downgrade(&job));
         Ok(job)
     }
+    pub(crate) fn busy(&self, id: &str) -> bool {
+        self.resources
+            .lock()
+            .map(|s| s.jobs.contains_key(id))
+            .unwrap_or(true)
+    }
     pub fn cancel(&self, request: &PluginRequest) {
         self.abort(|job| {
             job.request.session_id == request.session_id

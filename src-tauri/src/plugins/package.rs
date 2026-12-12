@@ -1517,6 +1517,12 @@ pub struct PreparedPluginPackage {
     _stage: PackageStage,
 }
 
+impl PreparedPluginPackage {
+    pub(super) fn archive(&self) -> PathBuf {
+        self._stage.root.join("input.zplugin")
+    }
+}
+
 pub fn prepare_plugin_package(
     source: &Path,
     intake_root: &Path,

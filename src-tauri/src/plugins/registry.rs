@@ -26,6 +26,8 @@ use super::package::{
 #[serde(rename_all = "camelCase")]
 struct PluginRegistryDiskState {
     #[serde(default)]
+    updates: super::updates::Journal,
+    #[serde(default)]
     schema_version: u16,
     records: Vec<PluginRecord>,
     #[serde(default)]
@@ -35,9 +37,10 @@ struct PluginRegistryDiskState {
 const PLUGIN_REGISTRY_SCHEMA_VERSION: u16 = 6;
 
 pub struct PluginRegistry {
+    pub(super) updates: super::updates::Journal,
     revision: AtomicU64,
-    root: PathBuf,
-    records: Vec<PluginRecord>,
+    pub(super) root: PathBuf,
+    pub(super) records: Vec<PluginRecord>,
     diagnostics: Vec<String>,
     excluded_records: Vec<PluginRecord>,
     engine_leases: HashMap<(String, String), usize>,
@@ -127,6 +130,7 @@ impl PluginRegistry {
             if !registry_path.exists() {
                 let mut registry = Self {
                     revision: AtomicU64::new(0),
+                    updates: Default::default(),
                     root,
                     records: bundled_plugin_records(),
                     excluded_records: Vec::new(),
@@ -149,8 +153,16 @@ impl PluginRegistry {
                     let original = state.clone();
                     canonicalize_records(&mut state.records);
                     migrate_bundled_records(&mut state.records);
+                    state.updates.verify_notices()?;
                     for record in &mut state.records {
-                        if !super::compatibility::check_record(record).compatible {
+                        if super::updates::official(record) {
+                            record.health = if state.updates.blocked(&record.name, &record.version)
+                            {
+                                PluginHealth::Incompatible
+                            } else {
+                                super::updates::effective_health(record)
+                            };
+                        } else if !super::compatibility::check_record(record).compatible {
                             record.health = PluginHealth::Incompatible;
                         }
                     }
@@ -162,6 +174,7 @@ impl PluginRegistry {
                         });
                     let mut registry = Self {
                         revision: AtomicU64::new(state.revision),
+                        updates: state.updates,
                         root,
                         records,
                         excluded_records,
@@ -169,7 +182,8 @@ impl PluginRegistry {
                         engine_leases: HashMap::new(),
                         startup_write_performed: false,
                     };
-                    if changed {
+                    let recovered = registry.recover_updates();
+                    if changed || recovered {
                         registry.save()?;
                         registry.startup_write_performed = true;
                     }
@@ -178,6 +192,7 @@ impl PluginRegistry {
                 Err(error) => {
                     let mut registry = Self {
                         revision: AtomicU64::new(0),
+                        updates: Default::default(),
                         root,
                         records: bundled_plugin_records(),
                         excluded_records: Vec::new(),
@@ -240,6 +255,7 @@ impl PluginRegistry {
                 .filter(|r| *r <= 9_007_199_254_740_991)
                 .ok_or("registry revision exhausted")?;
             let state = PluginRegistryDiskState {
+                updates: self.updates.clone(),
                 revision,
                 schema_version: PLUGIN_REGISTRY_SCHEMA_VERSION,
                 records: self
@@ -266,9 +282,19 @@ impl PluginRegistry {
                     .unwrap_or_default()
             ));
             let save_result = (|| -> Result<(), String> {
-                let mut file = File::create(&temporary).map_err(|error| {
-                    format!("failed to create plugin registry staging file: {error}")
-                })?;
+                let mut options = fs::OpenOptions::new();
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::OpenOptionsExt;
+                    options.mode(0o600);
+                }
+                let mut file = options
+                    .write(true)
+                    .create_new(true)
+                    .open(&temporary)
+                    .map_err(|error| {
+                        format!("failed to create plugin registry staging file: {error}")
+                    })?;
                 file.write_all(content.as_bytes()).map_err(|error| {
                     format!("failed to write plugin registry staging file: {error}")
                 })?;
@@ -303,12 +329,22 @@ impl PluginRegistry {
         enabled: bool,
     ) -> Result<PluginRecord, String> {
         let previous = self.records.clone();
+        let journal = self.updates.clone();
+        if self
+            .records
+            .iter()
+            .any(|r| r.name == name && super::updates::official(r))
+        {
+            self.updates.touch(name, self.revision() + 1);
+        }
+        self.cancel_pending(name);
         let result = self.set_enabled(name, enabled).and_then(|record| {
             self.save()?;
             Ok(record)
         });
         if result.is_err() {
             self.records = previous;
+            self.updates = journal;
         }
         result
     }
@@ -321,6 +357,15 @@ impl PluginRegistry {
             .ok_or_else(|| format!("plugin {name} was not found"))?;
 
         if enabled {
+            if self.updates.blocked(name, &record.version)
+                || self.updates.recovering(name)
+                || !permissions_are_approved(
+                    &record.manifest.permissions,
+                    &record.approved_permissions,
+                )
+            {
+                return Err("updates.blocked".into());
+            }
             let report = super::compatibility::check_record(record);
             if !report.compatible {
                 record.health = PluginHealth::Incompatible;
@@ -385,11 +430,20 @@ impl PluginRegistry {
             .position(|record| record.name == name)
             .ok_or_else(|| format!("plugin {name} was not found"))?;
         let record = self.records.remove(index);
+        let journal = self.updates.clone();
+        if super::updates::official(&record) {
+            self.updates.touch(name, self.revision() + 1);
+        }
+        self.updates.forget(name);
         if let Err(error) = self.save() {
+            self.updates = journal;
             self.records.insert(index, record);
             return Err(error);
         }
 
+        if super::updates::official(&record) {
+            self.prune_archives(name);
+        }
         if record.source != PluginSource::Bundled {
             self.remove_plugin_assets(&record)?;
         }
@@ -495,6 +549,17 @@ impl PluginRegistry {
             .iter()
             .chain(&self.excluded_records)
             .find(|record| record.name == manifest.name);
+        if self.updates.blocked(&manifest.name, &manifest.version) {
+            return Err("updates.blocked".into());
+        }
+        if existing.is_some_and(super::updates::official)
+            && !self.updates.switching(&manifest.name, &report.sha256)
+        {
+            return Err("updates.confirm".into());
+        }
+        if manifest.name.starts_with("zero.") && report.protocol_manifest.is_some() {
+            self.check_digest(&manifest.name, &manifest.version, &report.sha256)?;
+        }
         let migrating_static = report.protocol_manifest.is_some()
             && existing.is_some_and(|record| {
                 record.protocol_manifest.is_none() && record.source == PluginSource::Bundled
@@ -575,6 +640,18 @@ impl PluginRegistry {
             .map(|record| record.enabled)
             .unwrap_or_else(|| input.enabled.unwrap_or(true));
         let final_root = plugin_version_root(&self.root, &manifest.name, &manifest.version);
+        let signed = manifest.name.starts_with("zero.") && report.protocol_manifest.is_some();
+        if signed {
+            self.cache_archive(&manifest.name, &prepared)?;
+            if final_root.exists()
+                && self.updates.switching(&manifest.name, &report.sha256)
+                && existing
+                    .as_ref()
+                    .is_some_and(|r| r.version != manifest.version)
+            {
+                super::updates::remove_inactive(&final_root)?;
+            }
+        }
         let reuse_existing_version = final_root.exists()
             && manifest.name == ZERO_FILE_PLUGIN_ID
             && manifest.first_party_engine.is_some();
@@ -640,6 +717,11 @@ impl PluginRegistry {
         };
 
         let prior_records = self.records.clone();
+        let journal = self.updates.clone();
+        if signed {
+            self.remember_digest(&record);
+            self.updates.touch(&record.name, self.revision() + 1);
+        }
         let prior_excluded_records = self.excluded_records.clone();
         self.excluded_records
             .retain(|excluded| excluded.name != record.name);
@@ -650,6 +732,7 @@ impl PluginRegistry {
         }
         if let Err(error) = self.save() {
             self.records = prior_records;
+            self.updates = journal;
             self.excluded_records = prior_excluded_records;
             if !reuse_existing_version {
                 let _ = fs::remove_dir_all(&final_root);
@@ -657,13 +740,14 @@ impl PluginRegistry {
             return Err(error);
         }
 
-        if let Err(error) = self.cleanup_inactive_versions(&record.name, &record.version) {
-            self.diagnostics.push(format!(
-                "inactive plugin version cleanup for {}: {error}",
-                record.name
-            ));
+        if !signed {
+            if let Err(error) = self.cleanup_inactive_versions(&record.name, &record.version) {
+                self.diagnostics.push(format!(
+                    "inactive plugin version cleanup for {}: {error}",
+                    record.name
+                ));
+            }
         }
-
         Ok(record)
     }
 

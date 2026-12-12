@@ -147,8 +147,27 @@ fn project(
     Ok(selection)
 }
 
-pub(super) async fn load(source: String, installed: Installed) -> Result<PluginMarketSnapshot> {
+pub(super) async fn load(
+    source: String,
+    installed: Installed,
+    state: &super::PluginMarketState,
+) -> Result<PluginMarketSnapshot> {
     let json = fetch_market_json(&source).await?;
+    // Emergency authority is independent of catalog completeness and withdrawal flags.
+    if source == DEFAULT_PLUGIN_MARKET_URL {
+        if let Ok(value) = serde_json::from_str::<serde_json::Value>(&json) {
+            if let Some(list) = value["emergencyNotices"].as_array() {
+                *state
+                    .notices
+                    .lock()
+                    .map_err(|_| market_error("market.lock"))? = list
+                    .iter()
+                    .take(256)
+                    .filter_map(|v| serde_json::from_value(v.clone()).ok())
+                    .collect();
+            }
+        }
+    }
     let mut market = parse_market_index(&json)?;
     validate_market_index(&market)?;
     if source == DEFAULT_PLUGIN_MARKET_URL

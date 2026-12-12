@@ -42,8 +42,17 @@ struct TrustConfig {
     publishers: Vec<PublisherConfig>,
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_AUTHORITY:std::cell::RefCell<Option<TrustedPublisher>>=const{std::cell::RefCell::new(None)};
+}
+
 /// Only public release authority compiled into the host is trusted.
 pub fn trusted_publishers() -> Result<Vec<TrustedPublisher>, PublisherVerificationError> {
+    #[cfg(test)]
+    if let Some(key) = TEST_AUTHORITY.with(|k| k.borrow().clone()) {
+        return Ok(vec![key]);
+    }
     parse_trusted_publishers(include_str!("../../plugin-publishers.json"))
 }
 

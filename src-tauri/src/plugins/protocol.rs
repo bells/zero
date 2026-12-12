@@ -12,6 +12,10 @@ pub const API_VERSION: &str = "1.0.0";
 pub const PUBLIC_WEB_RUNTIME_ENABLED: bool = false;
 
 pub fn web_runtime_enabled() -> bool {
+    #[cfg(test)]
+    if super::publisher::TEST_AUTHORITY.with(|k| k.borrow().is_some()) {
+        return true;
+    }
     PUBLIC_WEB_RUNTIME_ENABLED
         || (cfg!(all(debug_assertions, target_os = "macos"))
             && std::env::var("ZERO_PLUGIN_WEB_DEV").as_deref() == Ok("1"))

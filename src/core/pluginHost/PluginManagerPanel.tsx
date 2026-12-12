@@ -9,6 +9,7 @@ import type {
 } from "./contracts";
 import { pluginHostService } from "./pluginHostService";
 import { versionSummary } from "./pluginMarketModel";
+import { PluginUpdatePanel, type LocalUpdate } from "./PluginUpdatePanel";
 import { usePluginMarket } from "./usePluginMarket";
 import type { PluginHostController } from "./usePluginHost";
 
@@ -30,7 +31,9 @@ interface PluginManagerPanelProps {
 
 export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: PluginManagerPanelProps) {
   const hasBundledTools = import.meta.env.VITE_ZERO_HAS_BUNDLED_TOOLS;
-  const market = usePluginMarket();
+  const updates = pluginHost.updates.state;
+  const market = usePluginMarket(updates?.checks.market);
+  const [localUpdate, setLocalUpdate] = useState<LocalUpdate | null>(null);
   const selections = new Map(market.selections.map(item => [item.pluginId, item]));
   const [localPackagePath, setLocalPackagePath] = useState("");
   const [validationReport, setValidationReport] = useState<PluginPackageValidationReport | null>(null);
@@ -42,6 +45,7 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
     : market.stale ? "extensions.market.stale" : "extensions.market.ready";
   const diagnostics = [
     pluginHost.error,
+    pluginHost.updates.error,
     market.error,
     validationReport?.valid === false ? validationSummary(validationReport) : null,
   ].filter((message): message is string => Boolean(message));
@@ -50,6 +54,7 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
     setStatus(null);
     try {
       const snapshot = await market.refresh();
+      await pluginHost.updates.reload();
       if (snapshot.stale) {
         setStatus({ key: "extensions.status.marketRefreshFailed", tone: "error" });
         return;
@@ -70,9 +75,17 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
     setIsWorking(true);
     setStatus(null);
     try {
+      setPendingInstall(null);
+      setLocalUpdate(null);
       const report = await pluginHostService.validatePackage({ packagePath });
       setValidationReport(report);
       if (report.valid && report.manifest) {
+        const manifest = report.manifest;
+        if (report.publisherSignature && pluginHost.records.some(record => record.name === manifest.name && record.protocolManifest)) {
+          if (!updates) throw new Error("updates.stale");
+          setLocalUpdate({ packagePath, target: { pluginId: manifest.name, version: manifest.version, sha256: report.sha256, registryRevision: updates.registryRevision } });
+          return;
+        }
         setPendingInstall({
           kind: "local",
           packagePath,
@@ -153,6 +166,7 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
 
   return (
     <div className="preferences-extension-sections">
+      <PluginUpdatePanel host={pluginHost} zh={language === "zh-CN"} local={localUpdate} clearLocal={() => setLocalUpdate(null)} working={isWorking} setWorking={setIsWorking} />
       <ExtensionSection
         id={preferencesSettingFocusTargetId("extensions.market")}
         title={t("extensions.market.title")}
@@ -177,17 +191,17 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
               {selections.has(card.name) && <small>{versionSummary(selections.get(card.name), language)}</small>}
               {card.description ? <small>{card.description}</small> : null}
             </div>
-            <button
+            {!pluginHost.records.some(record => record.name === card.name) && <button
               type="button"
               className="secondary-action"
-              disabled={isWorking || card.isInstalled || market.stale}
+              disabled={isWorking || market.stale}
               onClick={() => {
                 const entry = market.entries.find((candidate) => candidate.name === card.name && candidate.version === card.version);
                 if (entry) requestMarketInstall(entry);
               }}
             >
               {t("extensions.action.install")}
-            </button>
+            </button>}
           </div>
         )) : market.selections.length === 0 && <p className="preferences-empty-copy">{t("extensions.market.empty")}</p>}
         {market.catalog.filter((tool) => !market.entries.some((entry) => entry.name === tool.name)).map((tool) => (
@@ -217,7 +231,7 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
             type="text"
             value={localPackagePath}
             placeholder={t("extensions.local.placeholder")}
-            onChange={(event) => setLocalPackagePath(event.currentTarget.value)}
+            onChange={(event) => { setLocalPackagePath(event.currentTarget.value); setLocalUpdate(null); setPendingInstall(null); }}
           />
         </label>
         <div className="preferences-section-actions">
@@ -255,7 +269,7 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
               <button
                 type="button"
                 className="secondary-action"
-                disabled={isWorking}
+                disabled={isWorking || updates?.blocked.includes(record.name)}
                 onClick={() => void runLifecycleAction(
                   () => pluginHost.setPluginEnabled({ name: record.name, enabled: record.health === "error" ? true : !record.enabled }),
                   record.health === "error" ? "extensions.status.retryRequested" : record.enabled ? "extensions.status.disabled" : "extensions.status.enabled",
