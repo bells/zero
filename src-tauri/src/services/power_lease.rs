@@ -472,7 +472,9 @@ impl PowerLeaseState {
             }
             _ => return Err(error("request.invalid")),
         };
-        let snapshot = self.reader.read();
+        // Admission needs its own reading: a busy reader must not pass as
+        // unprotected.
+        let snapshot = self.reader.read_fresh();
         let mut status = PowerTaskStatus {
             generation: 0,
             active: true,
@@ -587,7 +589,7 @@ impl PowerLeaseState {
                     .checked_add(u64::from(minutes) * 60_000);
                 current.remaining_ms = Some((u64::from(minutes) * 60_000).saturating_sub(elapsed));
             }
-            update_guard(&mut current, &self.reader.read())?;
+            update_guard(&mut current, &self.reader.read_fresh())?;
             if !current.active {
                 return Err(error(
                     current
@@ -679,7 +681,9 @@ impl PowerLeaseState {
         input: PowerUpdateTaskConditionsInput,
     ) -> Result<PowerTaskStatus, PluginError> {
         policy(&input.conditions)?;
-        let snapshot = self.reader.read();
+        // The new protection is enforced before returning, so this decision
+        // cannot settle for an unknown snapshot left by a busy reader.
+        let snapshot = self.reader.read_fresh();
         let mut store = self.leases.lock().map_err(|_| error("power.unavailable"))?;
         let task = store
             .tasks
@@ -1102,6 +1106,126 @@ mod tests {
             1,
             "new guard releases owned backend before reply"
         );
+    }
+    #[test]
+    fn busy_power_reads_do_not_weaken_condition_or_admission_decisions() {
+        use super::super::power_snapshot::{PowerCapability, PowerSource};
+        use std::sync::OnceLock;
+        static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        static LEVEL: AtomicUsize = AtomicUsize::new(80);
+        static READING: OnceLock<mpsc::SyncSender<()>> = OnceLock::new();
+        static RESUME: OnceLock<Mutex<mpsc::Receiver<()>>> = OnceLock::new();
+        fn power() -> AwakePowerSnapshot {
+            if HELD.swap(false, Ordering::SeqCst) {
+                // One read stays inside the adapter, as a slow OS call would.
+                let _ = READING.get().unwrap().send(());
+                let _ = RESUME.get().unwrap().lock().unwrap().recv();
+            }
+            AwakePowerSnapshot {
+                source: PowerSource::Battery,
+                battery: PowerCapability::Supported,
+                battery_percent: Some(LEVEL.load(Ordering::SeqCst) as u8),
+                low_power_mode_capability: PowerCapability::Supported,
+                low_power_mode: Some(false),
+            }
+        }
+        // One snapshot holds the adapter while another occupies the reader's
+        // single request slot, so a non-waiting read can only report unknown.
+        fn while_busy<T>(
+            state: &PowerLeaseState,
+            reading: &mpsc::Receiver<()>,
+            resume: &mpsc::Sender<()>,
+            decision: impl FnOnce() -> T,
+        ) -> T {
+            HELD.store(true, Ordering::SeqCst);
+            std::thread::scope(|scope| {
+                scope.spawn(move || {
+                    let _ = state.read_snapshot();
+                });
+                reading.recv_timeout(Duration::from_secs(5)).unwrap();
+                scope.spawn(move || {
+                    let _ = state.read_snapshot();
+                });
+                scope.spawn(move || {
+                    std::thread::sleep(Duration::from_millis(150));
+                    resume.send(()).unwrap();
+                });
+                std::thread::sleep(Duration::from_millis(50));
+                decision()
+            })
+        }
+        let (reading, reading_receiver) = mpsc::sync_channel(1);
+        let (resume, resume_receiver) = mpsc::channel();
+        RESUME.set(Mutex::new(resume_receiver)).unwrap();
+        READING.set(reading).unwrap();
+        let state = PowerLeaseState {
+            reader: Arc::new(PowerReader::testing(power)),
+            ..Default::default()
+        };
+        let a = owner("test.busyreader");
+        let drops = Arc::new(AtomicUsize::new(0));
+        let task = state
+            .start_task_with(
+                &a,
+                &request("busy1"),
+                PowerStartTaskInput {
+                    expected_generation: None,
+                    expected_conditions_revision: None,
+                    schedule: PowerTaskSchedule::Unlimited,
+                    conditions: PowerTaskConditions {
+                        battery_threshold_percent: None,
+                        stop_on_low_power_mode: false,
+                        allow_low_battery_start: false,
+                    },
+                },
+                {
+                    let drops = drops.clone();
+                    move || Ok(Guard(drops))
+                },
+            )
+            .unwrap();
+        LEVEL.store(5, Ordering::SeqCst);
+        let status = while_busy(&state, &reading_receiver, &resume, || {
+            state
+                .update_task_conditions(
+                    &a,
+                    PowerUpdateTaskConditionsInput {
+                        generation: task.generation,
+                        expected_conditions_revision: task.conditions_revision,
+                        conditions: PowerTaskConditions {
+                            battery_threshold_percent: Some(10),
+                            stop_on_low_power_mode: false,
+                            allow_low_battery_start: false,
+                        },
+                    },
+                )
+                .unwrap()
+        });
+        assert!(
+            !status.active,
+            "a busy reader must not defer a new protection"
+        );
+        assert_eq!(status.last_stop_reason.as_deref(), Some("power.lowBattery"));
+        assert_eq!(drops.load(Ordering::SeqCst), 1);
+        let revision = state.task_status(&a).unwrap().unwrap().conditions_revision;
+        let denied = while_busy(&state, &reading_receiver, &resume, || {
+            state.start_task_with::<()>(
+                &a,
+                &request("busy2"),
+                PowerStartTaskInput {
+                    expected_generation: Some(task.generation),
+                    expected_conditions_revision: Some(revision),
+                    schedule: PowerTaskSchedule::Unlimited,
+                    conditions: PowerTaskConditions {
+                        battery_threshold_percent: Some(10),
+                        stop_on_low_power_mode: false,
+                        allow_low_battery_start: false,
+                    },
+                },
+                || panic!("battery denial must precede acquisition"),
+            )
+        });
+        assert_eq!(denied.unwrap_err().code, "power.lowBattery");
     }
     #[test]
     fn battery_change_during_native_start_preserves_previous_task() {
