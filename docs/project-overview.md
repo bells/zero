@@ -1,5 +1,25 @@
 # Zero 项目全景与维护地图
 
+## 当前源码增量（2026-12-13）
+
+桌面主线转为官方插件计划。术语见 [CONTEXT.md](../CONTEXT.md)，决策与实施顺序见 [ADR 0001](adr/0001-independent-plugin-updates.md)、[ADR 0002](adr/0002-plugin-release-history.md)、[ADR 0003](adr/0003-host-upgrades-and-preinstalled-plugins.md)。宿主与五个工具同从 `0.1.0` 起步，此后各自遵循 SemVer。
+
+| 阶段 | 内容 | OpenSpec 变更 | 已勾 / 总任务 | 实际情况 |
+| --- | --- | --- | --- | --- |
+| P1 | 独立版本、最高兼容版本选择、发行 CLI | `enable-independent-plugin-versioning` | 8 / 8 | 完成，有隔离演练记录 |
+| P2 | 检查提醒、权限审批、更新事务、回滚、紧急禁用 | `enable-plugin-update-lifecycle` | 11 / 12 | 源码完成；3.3 正式安装包真机验收未做 |
+| P3 | 五工具迁移为独立包，standard 预装 | `enable-core-market-tools` | 6 / 38 | 进行中，见下 |
+| P4 | 宿主自升级与升级前兼容报告 | `enable-zero-host-updates` | 0 / 7 | 未开始，未引入 Tauri updater |
+| P5 | 签名、发行、macOS/Windows 真机 | 分散在上述变更的发行与设备任务 | — | 未开始 |
+
+源码入口：版本选择与历史索引在 `src-tauri/src/plugins/market/{history,selection}.rs`，更新事务在 `src-tauri/src/plugins/updates/`，前端为 `src/core/pluginHost/{pluginUpdates.ts,usePluginUpdates.ts,PluginUpdatePanel.tsx}`，单工具发行 CLI 为 `pnpm plugin`（`scripts/plugin-packages/`）。官网 `/plugins/`、`/en/plugins/` 与桌面共用 `market.json` 目录。
+
+P3 的账面低估了实际进度：五个工具都有可构建的 `src/plugins/<tool>/package/`，以 `example.*` 开发身份装入隔离的 macOS Debug Core 后基本功能可用，维护者在 2026-11-20 确认过（[QA 记录](../openspec/changes/enable-core-market-tools/evidence/snap-file-qa-2026-11-20.md)）。独立包是经 `src/sdk` 调用宿主能力的瘦身实现，不是内置模块的移植（Snap 内置模块约 6.6k 行，独立包约 0.6k 行）。尚未完成：standard 仍走静态模块，未改为预装包；Snap 的钉图与 OCR 未迁移；旧 registry/偏好迁移、预装种子、卸载不回种未做；Windows 未验证。
+
+发行与信任链保持关闭：GitHub 没有 Release（本地有 `v0.1.0` tag）；`market.json` 的 `plugins` 为空；`src-tauri/plugin-publishers.json` 发布者列表为空；`PUBLIC_WEB_RUNTIME_ENABLED = false`。任务账面不是发行状态。
+
+官网当前生成 56 个公开页面及 2 个错误页，反馈为 18 个默认关闭的稳定线程。2026-12-13 抽查生产站点 `/`、`/tools/`、`/en/tools/`、`/plugins/`、`/en/plugins/` 与三个工具页均返回 200，`/tools/` 列出 17 个在线工具。正文中的当前数量已按本次核对更新；下方按日期保留的段落仍是历史快照。
+
 ## 当前源码增量（2026-11-08）
 
 新增二维码、文本整理、哈希、JavaScript 正则、SQL、日期计算、安全随机密码及 Cron 八工具。当前注册表为 17 工具，开发／图片／文本／日期与计算分别为 10/4/2/1，生成 54 个公开页面及 2 个错误页，独立反馈为 18 个默认关闭的稳定线程。下方按日期保留的旧数量属于历史快照。
@@ -12,15 +32,15 @@
 2026-10-30 Unicode 增量：官网源码新增开发类 Unicode 转义转换，当前九个在线工具、十个默认关闭的反馈线程，生成 38 个公开页面。实施与设备边界见 [Unicode 实施记录](../openspec/changes/add-web-unicode-tool/evidence/implementation.md)。下方 2026-10-23 的目录数量和证据快照保留原日期。
 
 
-核对日期：**2026-10-23**。本轮源码基线：`b3e9ebf6261c3424b57d55dad276a705114a09aa`。本页整理当前产品、源码边界与后续工作；下方引用的历史验收保留原日期。本次是文档与源码盘点，不是完整运行时审计或新一轮设备、安装包、线上部署验收。
+核对日期：**2026-12-13**。源码基线：`1fda9e7`。本页整理当前产品、源码边界与后续工作；下方引用的历史验收保留原日期。本次是文档与源码盘点，不是完整运行时审计或新一轮设备、安装包、线上部署验收。
 
 ## 产品与当前重点
 
 Zero 是跨平台桌面工具箱，从状态栏 / 系统托盘快速使用独立可插拔的插件工具。桌面包含 Snap、Awake、Paper、Launch、File 五个模块，形成「快捷入口 + 主窗口工具/设置 + 独立关于 + 专用工具窗口/原生菜单」的结构。
 
-2026 年 10 月官网已引入在线工具箱：八个中英文浏览器工具覆盖开发、图片、文本三类。官网既是产品入口，也能直接完成任务；它不依赖安装桌面端。可选反馈另有独立服务，工具计算不依赖该服务。
+官网在线工具箱当前有 17 个中英文浏览器工具，覆盖开发、图片、文本、日期与计算四类。官网既是产品入口，也能直接完成任务；它不依赖安装桌面端。可选反馈另有独立服务，工具计算不依赖该服务。
 
-**下一阶段由维护者重新体验五个桌面工具，再逐个优化一版。** 以真实操作中的入口、交互、状态反馈和稳定性问题驱动小范围改动，保持紧凑托盘与完整主窗口的职责区别。官网继续维护已有工具、输出质量与设备边界；没有据此承诺新插件或跨端功能对齐。
+**当前主线是官方插件计划：宿主与各工具独立发版，用户从市场按需安装和更新工具。** 维护者对五个桌面工具的重新体验在该计划内继续，以真实操作中的入口、交互、状态反馈和稳定性问题驱动小范围改动，保持紧凑托盘与完整主窗口的职责区别。官网继续维护已有工具、输出质量与设备边界；没有据此承诺新插件或跨端功能对齐。
 
 ## 阅读入口
 
@@ -35,7 +55,7 @@ Zero 是跨平台桌面工具箱，从状态栏 / 系统托盘快速使用独立
 | 反馈运行、许可、审核与部署门禁 | [feedback/README.md](../feedback/README.md) |
 | 插件协议与开发 | [Protocol v1 状态](plugins/protocol-v1.md)、[MVP 协议](plugins/mvp-plugin-protocol.md)、[开发指南](plugins/developer-guide.md) |
 | 插件与桌面打包 | [插件发布](plugins/publishing-github-releases.md)、[桌面打包](packaging.md) |
-| 独立更新设计（待实施） | [术语](../CONTEXT.md)、[版本选择与回滚](adr/0001-independent-plugin-updates.md)、[发行历史](adr/0002-plugin-release-history.md)、[宿主升级与预装](adr/0003-host-upgrades-and-preinstalled-plugins.md) |
+| 独立更新设计与实施顺序 | [术语](../CONTEXT.md)、[版本选择与回滚](adr/0001-independent-plugin-updates.md)、[发行历史](adr/0002-plugin-release-history.md)、[宿主升级与预装](adr/0003-host-upgrades-and-preinstalled-plugins.md) |
 | File 引擎与诊断 | [离线引擎](plugins/zero-file-offline-engines.md)、[诊断指南](diagnostics.md) |
 | 图标与截图编辑器 | [图标系统](icon-system.md)、[截图编辑器地图](../src/plugins/screenshot/capture/README.md) |
 
@@ -63,7 +83,7 @@ Tauri 窗口 label → src/main.tsx 懒加载路由 → 宿主界面 / 插件 su
 - **插件内部**：每个模块自有 `plugin.tsx`、manifest、翻译、UI、hook/service、domain/contracts。core 不导入具体插件，插件不互相导入；相关测试约束模块边界。
 - **原生服务**：`commands/` 保持薄层；Rust 管理系统调用、文件、进程、权限、队列、超时与取消。React 管理 UI 与交互；昂贵工作不能阻塞 UI/async 线程。
 - **File 计算例外**：独立 WebView 运行 PDF.js/docx/docx-preview 引擎。Rust 仍控制输入暂存、输出验证、lease、队列、取消和资源限额。
-- **第三方边界**：`src-tauri/src/plugins/` 管理包校验、registry、权限、签名/摘要和运行时。内置模块随宿主编译，第三方不能动态加载 Rust。公开 Web API v1 的 `PUBLIC_WEB_RUNTIME_ENABLED` 仍为 false；macOS debug 的 `ZERO_PLUGIN_WEB_DEV=1` 只是开发覆盖。legacy process runtime 与隔离 WebView 不是同一种安全模型。
+- **第三方边界**：`src-tauri/src/plugins/` 管理包校验、registry、权限、签名/摘要、运行时，以及市场版本选择与更新事务。内置模块随宿主编译，第三方不能动态加载 Rust。公开 Web API v1 的 `PUBLIC_WEB_RUNTIME_ENABLED` 仍为 false；macOS debug 的 `ZERO_PLUGIN_WEB_DEV=1` 只是开发覆盖。legacy process runtime 与隔离 WebView 不是同一种安全模型。
 
 full 源码配置含五工具，standard 含 Snap/Awake/Paper/Launch，core 无内置工具。现有试用打包只提供 core/standard，均排除 File。“五个源码模块”与“四工具试用包”并不矛盾。
 
@@ -94,7 +114,7 @@ Snap 默认 macOS `Option+A` / Windows `Alt+A`，截图 OCR 默认未绑定，�
 
 ## 官网在线工具箱
 
-中文 `/tools/`，英文 `/en/tools/`；`website/src/content/web-tools.ts` 定义八个 slug 和分类，`web-tool-guides.ts` / `markdown-content.ts` 提供共享双语说明。五个桌面工具说明页仍保留，不属于八个可执行在线工具的计数。
+中文 `/tools/`，英文 `/en/tools/`；`website/src/content/web-tools.ts` 定义 17 个 slug 和分类（八个日常工具的内容来自 `everyday-content.ts`），`web-tool-guides.ts` / `markdown-content.ts` 提供共享双语说明。五个桌面工具说明页仍保留，不属于 17 个可执行在线工具的计数。
 
 | 分类 | slug | 能力 |
 | --- | --- | --- |
@@ -106,8 +126,17 @@ Snap 默认 macOS `Option+A` / Windows `Alt+A`，截图 OCR 默认未绑定，�
 | 图片 | `image-watermark` | 批量九宫格单处或平铺文字水印 |
 | 图片 | `image-compressor` | JPEG/WebP 质量压缩、PNG 无损优化、真实体积与成功项 ZIP |
 | 文本 | `markdown` | 源码/预览/分屏、增强编辑、目录、Markdown/独立 HTML/文字型中文 PDF 下载、独立打印 |
+| 开发 | `unicode` | Unicode 与文字双向转换、emoji、单层解码与错误定位 |
+| 开发 | `hash` | 文本／文件哈希，四种算法、预期摘要校验、256 MiB 分块文件 |
+| 开发 | `regex` | JavaScript 正则匹配、捕获组、UTF-16 位置与替换 |
+| 开发 | `sql` | MySQL/PostgreSQL/SQLite 格式化与保守压缩 |
+| 开发 | `password` | 安全随机密码、字符组保证与批量复制 |
+| 开发 | `cron` | Unix/Spring Cron、IANA 时区、未来十次时间与 DST 规则 |
+| 图片 | `qrcode` | 二维码生成与本地静态图片识别，PNG/SVG 导出 |
+| 文本 | `text-cleanup` | ASCII 空白、大小写、空行、去重和 UTF-16 排序 |
+| 日期与计算 | `date-calculator` | 公历日期差、整数加减与可选周末排除 |
 
-纯 TS 规则与 DOM/Worker adapter 分离；重任务可终止，revision 防止旧结果回写，清空/离页释放资源。分类内搜索与全工具搜索独立，查询不写 URL/存储。当前生成规则覆盖 36 个可索引页面，另有两个 noindex 错误页；canonical/hreflang、sitemap、llms 索引随共享内容生成，部署和实际收录另行确认。
+纯 TS 规则与 DOM/Worker adapter 分离；重任务可终止，revision 防止旧结果回写，清空/离页释放资源。分类内搜索与全工具搜索独立，查询不写 URL/存储。当前生成 56 个公开页面（含双语 `/plugins/` 插件目录），另有两个 noindex 错误页；canonical/hreflang、sitemap、llms 索引随共享内容生成，部署和实际收录另行确认。
 
 **隐私语义：**计算输入和结果留在浏览器；首页/算法/字体/codec 加载仍使用网络。Markdown 草稿默认关闭，只可主动保存一篇本机草稿；外部图片默认不请求，明确授权后由浏览器请求来源，无服务端代理。反馈只传稳定线程/locale 上下文，不附送工具输入、文件名、正文或结果。
 
@@ -115,7 +144,7 @@ Snap 默认 macOS `Option+A` / Windows `Alt+A`，截图 OCR 默认未绑定，�
 
 ## 反馈服务
 
-`feedback/shared/contracts.ts` 当前允许 **9 个稳定线程**（目录 + 八工具），中英共享。匿名纯文本先审后公开，仅站长回复；`server/app.ts` 提供受控接口，固定 Waline core 复用审核/认证等能力，PostgreSQL 管理事务与限流。官网仅主动点击后创建异源 iframe；默认不启用。
+`feedback/shared/contracts.ts` 当前允许 **18 个稳定线程**（目录 + 17 工具），中英共享。匿名纯文本先审后公开，仅站长回复；`server/app.ts` 提供受控接口，固定 Waline core 复用审核/认证等能力，PostgreSQL 管理事务与限流。官网仅主动点击后创建异源 iframe；默认不启用。
 
 按固定上游发布材料保守采用 GPL-2.0-only，保留源码/锁文件/许可说明；其许可范围不改写桌面和官网。生产部署、账号费用/资格、日志备份保留、周期清理、多实例验证与 Safari iframe 验收保持独立门禁，详情见[服务说明](../feedback/README.md)。
 
@@ -130,11 +159,11 @@ Snap 默认 macOS `Option+A` / Windows `Alt+A`，截图 OCR 默认未绑定，�
 
 ## File 与公开插件发布边界
 
-`src-tauri/file-engine-policy.json`：`approvedEnginePackages` 为空；候选 **1.2.0**、协议 **2**、`approved: false`、`packageSha256: null`。完整语料、打包 smoke、发布测量、Windows runtime 标志仍未通过。PDF→DOCX 以可编辑正文为目标，不能用整页截图伪装可编辑结果；普通图片/原版式保真不作承诺。
+`src-tauri/file-engine-policy.json`：`approvedEnginePackages` 为空；候选 **1.3.0**、协议 **3**、`approved: false`、`packageSha256: null`。完整语料、打包 smoke、发布测量、Windows runtime 标志仍未通过。PDF→DOCX 以可编辑正文为目标，不能用整页截图伪装可编辑结果；普通图片/原版式保真不作承诺。
 
 `ZERO_FILE_ENGINE_DEV_ASSETS=1 pnpm tauri dev` 仅允许 debug 源码回退。predev/prebuild 准备资源不等于安装可信签名包。遇到修复/重装提示，依次查 provider diagnostic、已装身份/版本、policy/签名/资产、隐藏 WebView readiness；不能以放宽 policy 消除报错。
 
-公开插件协议的 network provider、声明式命令激活、完整更新事务及设备 conformance 仍有未完成项。校验 manifest、macOS debug SDK 流程或旧 MVP 包管理存在，均不代表公开 Web runtime 已发布。
+公开插件协议的 network provider、声明式命令激活及设备 conformance 仍有未完成项；更新事务已有源码实现，但其正式安装包验收（`enable-plugin-update-lifecycle` 任务 3.3）未做。校验 manifest、macOS debug SDK 流程或旧 MVP 包管理存在，均不代表公开 Web runtime 已发布。
 
 ## 工程、CI 与验证
 
@@ -145,7 +174,7 @@ Snap 默认 macOS `Option+A` / Windows `Alt+A`，截图 OCR 默认未绑定，�
 - `release.yml`：当前名称为 **Package Zero**。core/standard × Apple Silicon macOS/Windows x64 共四组产物，手动触发生成 Actions artifacts，版本 tag 附到 Draft Release。2026-11-13 起移除 Intel macOS 构建目标；旧 Draft 附件独立管理。配置存在不证明最新远程运行成功。
 - 常用命令见 [AGENTS.md](../AGENTS.md)。测试准备会替换 `/private/tmp/zero-tests`，共享 fixture 与 `public/file-engine/` 构建不要并发；bundle 检查指定 `--output /tmp/zero-build-graph.json`，避免覆盖历史证据。
 
-本轮文档验证：136 个本地链接目标存在；中英文 README 命令一致，五插件列表、版本、File policy、公开 runtime 开关、八工具/九线程和 32 行 OpenSpec 任务快照与源码一致；`openspec validate --all --strict` 为 34 passed / 0 failed，`git diff --check` 通过。未重跑桌面、官网、反馈完整回归。历史测试数量不再作为“当前通过”的固定事实写入长期记忆。
+本轮验证（2026-12-13，macOS 本地）：改动的 8 份文档共 192 个本地链接目标存在；中英文 README 的当前重点表述一致；工具数、页面数、反馈线程数、File policy 与 48 行 OpenSpec 任务快照已逐项对回源码；`openspec validate --all --strict` 为 50 passed / 0 failed，`git diff --check` 通过。同批电源读取修复的回归为 `cargo test --locked --no-fail-fast` 704 通过 / 0 失败 / 3 忽略，`pnpm test` 827 通过。未运行 `pnpm build`、官网与反馈测试套件，未做设备、安装包或线上部署验收。历史测试数量不再作为“当前通过”的固定事实写入长期记忆。
 
 ## 历史证据与未闭合事项
 
@@ -155,7 +184,7 @@ Snap 默认 macOS `Option+A` / Windows `Alt+A`，截图 OCR 默认未绑定，�
 | Snap / File 共享 OCR | [OCR 记录](../openspec/changes/enhance-snap-and-share-offline-ocr/evidence/verification.md) | 完整 Snap 原生流程、Windows 能力、签名引擎；TextEdit 编辑通过不证明版式保真 |
 | 导航、设置与状态栏 | [导航](../openspec/changes/refine-tray-and-workspace-navigation/evidence/verification-2026-10-09.md)、[设置补充](../openspec/changes/refine-tray-and-workspace-navigation/evidence/verification-supplement-2026-10-09.md) | 外部失焦、tooltip/高亮、跨屏与 Windows 设备矩阵 |
 | Launch 与系统入口 | [入口记录](../openspec/changes/refine-launch-and-system-search/evidence/verification-2026-10-11.md) | 物理快捷键、系统搜索实际索引、Windows 设备 |
-| 插件 SDK 与隔离 | [conformance](../openspec/changes/standardize-zero-plugin-protocol/evidence/conformance-2026-10-07.md)、[macOS UI](../openspec/changes/standardize-zero-plugin-protocol/evidence/macos-ui-2026-10-07.md) | 审批/更新/恢复完整事务、Windows WebView2、正式打包与 runtime 开放 |
+| 插件 SDK 与隔离 | [conformance](../openspec/changes/standardize-zero-plugin-protocol/evidence/conformance-2026-10-07.md)、[macOS UI](../openspec/changes/standardize-zero-plugin-protocol/evidence/macos-ui-2026-10-07.md) | 审批/更新/恢复事务的正式安装包验收、Windows WebView2、正式打包与 runtime 开放 |
 | 官网 Markdown | [实施](../openspec/changes/add-web-markdown-editor/evidence/implementation.md)、[桌面 Safari](../openspec/changes/add-web-markdown-editor/evidence/safari-desktop.md)：2026-10-23 记录 Chrome 回归与真实 Safari 27.0.1 代表性流程 | 真实 iPhone、线上部署与收录；桌面 Safari 证据不覆盖所有图片工具或反馈 iframe |
 | 官网图片 | [图片实施](../openspec/changes/add-web-image-tools-and-categories/evidence/implementation-2026-10-18.md)、[设备矩阵](../openspec/changes/add-web-image-tools-and-categories/evidence/device-matrix.md) | 原始相机 HEIC、手机峰值/回收、完整 Safari 下载与最终资源策略；合成 12MP 实验是局部证据 |
 | 反馈 | [本地实施](../openspec/changes/add-web-tools-feedback/evidence/implementation.md) | 托管部署、清理/保留期限、实际多实例与 Safari |
@@ -163,35 +192,51 @@ Snap 默认 macOS `Option+A` / Windows `Alt+A`，截图 OCR 默认未绑定，�
 
 ## OpenSpec 当前快照
 
-2026-10-23 按 `openspec/changes/*/tasks.md` 文本统计：**32 个活跃变更，158 项未勾选任务**；主规范仍为 `main-window-shell`、`caffeine-duration` 两项。数量是任务账本，不是产品完成度或缺陷数。已实现能力大量保留在未归档 delta 中；本轮不更改任务勾选、同步或归档。
+2026-12-13 按 `openspec/changes/*/tasks.md` 文本统计：**48 个活跃变更，1458 项任务，其中 241 项未勾选**；主规范仍为 `main-window-shell`、`caffeine-duration` 两项。数量是任务账本，不是产品完成度或缺陷数。已实现能力大量保留在未归档 delta 中；本轮不更改任务勾选、同步或归档。
 
 | 变更 | 已勾选 / 总任务 |
 | --- | --- |
+| [add-awake-custom-schedules](../openspec/changes/add-awake-custom-schedules/tasks.md) | 22 / 25 |
 | [add-bing-wallpaper-plugin](../openspec/changes/add-bing-wallpaper-plugin/tasks.md) | 47 / 47 |
 | [add-file-plugin](../openspec/changes/add-file-plugin/tasks.md) | 39 / 42 |
 | [add-plugin-extension-api](../openspec/changes/add-plugin-extension-api/tasks.md) | 51 / 52 |
 | [add-quick-launcher-plugin](../openspec/changes/add-quick-launcher-plugin/tasks.md) | 56 / 71 |
+| [add-web-everyday-tools](../openspec/changes/add-web-everyday-tools/tasks.md) | 43 / 46 |
 | [add-web-image-tools-and-categories](../openspec/changes/add-web-image-tools-and-categories/tasks.md) | 36 / 40 |
 | [add-web-markdown-editor](../openspec/changes/add-web-markdown-editor/tasks.md) | 36 / 37 |
 | [add-web-tools-feedback](../openspec/changes/add-web-tools-feedback/tasks.md) | 23 / 28 |
+| [add-web-unicode-tool](../openspec/changes/add-web-unicode-tool/tasks.md) | 21 / 23 |
 | [add-zero-product-website](../openspec/changes/add-zero-product-website/tasks.md) | 25 / 25 |
 | [bundle-zero-file-offline-engines](../openspec/changes/bundle-zero-file-offline-engines/tasks.md) | 49 / 56 |
-| [compact-and-collapse-status-bar-items](../openspec/changes/compact-and-collapse-status-bar-items/tasks.md) | 27 / 28 |
+| [compact-and-collapse-status-bar-items](../openspec/changes/compact-and-collapse-status-bar-items/tasks.md) | 28 / 29 |
 | [design-zero-icon-system](../openspec/changes/design-zero-icon-system/tasks.md) | 25 / 26 |
+| [enable-core-market-tools](../openspec/changes/enable-core-market-tools/tasks.md) | 6 / 38 |
+| [enable-independent-plugin-versioning](../openspec/changes/enable-independent-plugin-versioning/tasks.md) | 8 / 8 |
+| [enable-plugin-update-lifecycle](../openspec/changes/enable-plugin-update-lifecycle/tasks.md) | 11 / 12 |
+| [enable-zero-host-updates](../openspec/changes/enable-zero-host-updates/tasks.md) | 0 / 7 |
 | [enhance-snap-and-share-offline-ocr](../openspec/changes/enhance-snap-and-share-offline-ocr/tasks.md) | 19 / 34 |
 | [enhance-snap-annotation-editing](../openspec/changes/enhance-snap-annotation-editing/tasks.md) | 36 / 42 |
 | [enhance-zero-snap-smart-selection](../openspec/changes/enhance-zero-snap-smart-selection/tasks.md) | 44 / 50 |
 | [extend-web-tools-batch-and-diff](../openspec/changes/extend-web-tools-batch-and-diff/tasks.md) | 28 / 28 |
-| [improve-about-and-add-diagnostics](../openspec/changes/improve-about-and-add-diagnostics/tasks.md) | 31 / 35 |
+| [improve-about-and-add-diagnostics](../openspec/changes/improve-about-and-add-diagnostics/tasks.md) | 33 / 38 |
 | [open-tool-surfaces-from-status-bar](../openspec/changes/open-tool-surfaces-from-status-bar/tasks.md) | 17 / 23 |
 | [optimize-preferences-settings](../openspec/changes/optimize-preferences-settings/tasks.md) | 41 / 41 |
 | [optimize-screenshot-toolbar](../openspec/changes/optimize-screenshot-toolbar/tasks.md) | 21 / 22 |
+| [optimize-snap-floating-panels](../openspec/changes/optimize-snap-floating-panels/tasks.md) | 19 / 20 |
 | [optimize-status-bar](../openspec/changes/optimize-status-bar/tasks.md) | 30 / 31 |
 | [optimize-zero-snap](../openspec/changes/optimize-zero-snap/tasks.md) | 30 / 34 |
-| [package-zero-trial-profiles](../openspec/changes/package-zero-trial-profiles/tasks.md) | 7 / 10 |
+| [package-zero-trial-profiles](../openspec/changes/package-zero-trial-profiles/tasks.md) | 11 / 16 |
 | [refine-awake-controls-and-status-menu](../openspec/changes/refine-awake-controls-and-status-menu/tasks.md) | 14 / 21 |
+| [refine-desktop-tray-density](../openspec/changes/refine-desktop-tray-density/tasks.md) | 10 / 14 |
+| [refine-file-conversion-quality](../openspec/changes/refine-file-conversion-quality/tasks.md) | 21 / 33 |
 | [refine-launch-and-system-search](../openspec/changes/refine-launch-and-system-search/tasks.md) | 6 / 9 |
+| [refine-native-app-menu](../openspec/changes/refine-native-app-menu/tasks.md) | 5 / 7 |
+| [refine-paper-latest-and-daily-wallpaper](../openspec/changes/refine-paper-latest-and-daily-wallpaper/tasks.md) | 26 / 28 |
+| [refine-preferences-interface](../openspec/changes/refine-preferences-interface/tasks.md) | 9 / 10 |
+| [refine-snap-direct-manipulation](../openspec/changes/refine-snap-direct-manipulation/tasks.md) | 16 / 20 |
+| [refine-snap-entry-shortcuts-and-startup](../openspec/changes/refine-snap-entry-shortcuts-and-startup/tasks.md) | 14 / 18 |
 | [refine-tray-and-workspace-navigation](../openspec/changes/refine-tray-and-workspace-navigation/tasks.md) | 28 / 42 |
+| [refine-tray-popover-layout](../openspec/changes/refine-tray-popover-layout/tasks.md) | 6 / 8 |
 | [refine-zero-file-editable-conversion](../openspec/changes/refine-zero-file-editable-conversion/tasks.md) | 15 / 20 |
 | [refine-zero-icon-family](../openspec/changes/refine-zero-icon-family/tasks.md) | 34 / 34 |
 | [rename-ztool-to-zero](../openspec/changes/rename-ztool-to-zero/tasks.md) | 33 / 36 |

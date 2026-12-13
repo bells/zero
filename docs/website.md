@@ -1,5 +1,9 @@
 # Zero 官网维护
 
+## 当前源码增量（2026-12-13）
+
+新增双语插件目录 `/plugins/`、`/en/plugins/`（`src/pages/plugins.astro`、`src/components/PluginMarket.astro`）。`scripts/prepare-plugin-market.mjs` 从仓库根目录的 `market.json` 生成并校验 `src/content/plugin-market.json` 快照，与桌面扩展市场共用同一份目录；未发布的工具只显示原因，没有安装候选或下载链接。公开页面由 54 增至 56 个，另有 2 个错误页（`tests/discovery-output.test.mjs` 断言 56 条路由、58 个 HTML）。2026-12-13 抽查生产站点的 `/tools/`、`/en/tools/`、`/plugins/`、`/en/plugins/` 及三个工具页均返回 200。下方按日期保留的旧数量属于历史快照。
+
 ## 当前源码增量（2026-11-08）
 
 新增二维码、文本整理、哈希、JavaScript 正则、SQL、日期计算、安全随机密码及 Cron 八工具。当前注册表为 17 工具，开发／图片／文本／日期与计算分别为 10/4/2/1，生成 54 个公开页面及 2 个错误页，独立反馈为 18 个默认关闭的稳定线程。下方按日期保留的旧数量属于历史快照。

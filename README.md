@@ -143,7 +143,7 @@ git diff --check
 
 ### 当前重点与维护入口
 
-下一阶段由维护者再完整体验并优化五个桌面工具，优先处理真实操作中的入口、交互、反馈和稳定性问题。逐插件形成可验证改动，同时维护官网八工具与平台边界。
+当前主线是官方插件计划：宿主与各工具独立发版，用户从市场按需安装和更新工具（[设计](docs/adr/0003-host-upgrades-and-preinstalled-plugins.md)）。独立版本化与更新生命周期已落入源码，五工具迁移为独立包正在进行，宿主自升级、签名与正式发布尚未开始，目前没有任何已发布的官方插件包。维护者对五个桌面工具的亲手体验在该计划内继续，逐插件形成可验证改动；同时维护官网十七项工具与平台边界。
 
 [产品定位](PRODUCT.md) · [项目全景](docs/project-overview.md) · [协作规则](AGENTS.md) · [项目记忆](memory.md) · [OpenSpec 上下文](openspec/project.md) · [插件开发](docs/plugins/developer-guide.md) · [插件发布](docs/plugins/publishing-github-releases.md) · [诊断](docs/diagnostics.md)
 
@@ -288,6 +288,6 @@ Native interactions, Windows hardware, real iPhones, signed installers and hoste
 
 ### Current focus and documentation
 
-The maintainer will run another hands-on review and refinement pass across the five desktop tools, prioritizing real entry-point, interaction, feedback and stability issues. Improvements should remain scoped and verifiable per plugin, alongside maintenance of the seventeen browser tools and their platform boundaries.
+The current focus is the official plugin program: the host and each tool release independently, and users install and update tools from the market ([design](docs/adr/0003-host-upgrades-and-preinstalled-plugins.md)). Independent versioning and the update lifecycle are implemented in source, the migration of the five tools to independent packages is in progress, and host updates, signing and formal releases have not started; no official plugin package has been released yet. The maintainer's hands-on review of the five desktop tools continues inside that program, with scoped and verifiable changes per plugin, alongside maintenance of the seventeen browser tools and their platform boundaries.
 
 [Product](PRODUCT.md) · [Project overview](docs/project-overview.md) · [Contributor instructions](AGENTS.md) · [Project memory](memory.md) · [OpenSpec context](openspec/project.md) · [Plugin development](docs/plugins/developer-guide.md) · [Plugin publishing](docs/plugins/publishing-github-releases.md) · [Diagnostics](docs/diagnostics.md)

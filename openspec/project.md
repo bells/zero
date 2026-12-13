@@ -1,5 +1,11 @@
 # Zero Project Context
 
+## 当前源码增量（2026-12-13）
+
+桌面主线转为官方插件计划，见 [ADR 0003](../docs/adr/0003-host-upgrades-and-preinstalled-plugins.md)。P1 独立版本化与 P2 更新生命周期已落入源码：`src-tauri/src/plugins/market/{history,selection}.rs` 按宿主、API、平台、运行时与实际能力选择最高兼容版本，`src-tauri/src/plugins/updates/` 实现检查提醒、权限审批、空闲/重启切换、首次激活验证、失败回滚、主动降级与可信紧急禁用。P3 五工具迁移进行中，P4 宿主自升级与 P5 发行验收未开始。宿主发布者信任表为空、公开 Web runtime 关闭、没有已发布的官方包。
+
+官网当前生成 56 个公开页面及 2 个错误页，含与桌面共用 `market.json` 目录的 `/plugins/`、`/en/plugins/`。下方按日期保留的旧数量属于历史快照。
+
 ## 当前源码增量（2026-11-08）
 
 新增二维码、文本整理、哈希、JavaScript 正则、SQL、日期计算、安全随机密码及 Cron 八工具。当前注册表为 17 工具，开发／图片／文本／日期与计算分别为 10/4/2/1，生成 54 个公开页面及 2 个错误页，独立反馈为 18 个默认关闭的稳定线程。下方按日期保留的旧数量属于历史快照。
@@ -12,15 +18,15 @@
 2026-10-30 Unicode 增量：官网源码新增开发类 Unicode 转义转换，当前九个在线工具、十个默认关闭的反馈线程，生成 38 个公开页面。实施与设备边界见 [Unicode 实施记录](changes/add-web-unicode-tool/evidence/implementation.md)。下方 2026-10-23 的目录数量和证据快照保留原日期。
 
 
-Updated: 2026-10-23 (desktop, browser toolbox and feedback map). Read [AGENTS.md](../AGENTS.md), [PRODUCT.md](../PRODUCT.md) and [the current project overview](../docs/project-overview.md) before proposing changes. This file describes the live source architecture; existing change artifacts can contain earlier names or superseded designs.
+Updated: 2026-12-13 (desktop, plugin program, browser toolbox and feedback map). Read [AGENTS.md](../AGENTS.md), [PRODUCT.md](../PRODUCT.md) and [the current project overview](../docs/project-overview.md) before proposing changes. This file describes the live source architecture; existing change artifacts can contain earlier names or superseded designs.
 
 ## Product and stack
 
 Zero is a cross-platform desktop toolbox with independent, pluggable tools accessed from the menu bar / system tray. A compact `tray` window supports quick actions, `main` contains full tool and preferences views, `about` remains separate, and plugins have dedicated surfaces/native menus. The five bundled tools are Zero Snap, Zero Awake, Zero Paper, Zero Launch, and Zero File.
 
-The independent Astro website also provides eight browser-local tools across development, image and text. Optional moderated feedback is a separate Node service. These projects have separate dependencies, lockfiles, verification and delivery; browser tools are not automatically desktop plugins.
+The independent Astro website also provides seventeen browser-local tools across development, image, text and date-calculation. Optional moderated feedback is a separate Node service. These projects have separate dependencies, lockfiles, verification and delivery; browser tools are not automatically desktop plugins.
 
-Current product priority: the maintainer will review the five desktop tools hands-on and refine them individually. Scope follow-up changes around observed friction, preserving compact tray actions and full main-window workspaces. This direction does not itself define or approve new feature implementations.
+Current product priority: the independent plugin program in [ADR 0003](../docs/adr/0003-host-upgrades-and-preinstalled-plugins.md). Independent versioning (P1) and the update lifecycle (P2) are implemented in source, the migration of the five tools to installable packages (P3) is in progress, and host updates (P4) plus signing, release and device acceptance (P5) have not started. The maintainer's hands-on review of the five desktop tools continues inside that work. Scope follow-up changes around observed friction, preserving compact tray actions and full main-window workspaces. This direction does not authorize publishing, release-key provisioning, opening the public runtime or new feature implementations.
 
 Desktop stack: Tauri 2, Rust 2021, React 19, TypeScript 5.8, Vite 7, pnpm 10.33.0. Website: Astro 7 / TypeScript 5.9. Feedback: Hono / pinned Waline / PostgreSQL, with local synthetic PGlite tests. Prefer Node 24+ across all projects; website/feedback require it, while desktop dependencies also allow Node 22.13+ on 22.x. The current package/Tauri/Cargo version is 0.1.0; verify it again for release work. Mobile is a future consideration, not a delivered desktop platform.
 
@@ -38,6 +44,7 @@ Desktop stack: Tauri 2, Rust 2021, React 19, TypeScript 5.8, Vite 7, pnpm 10.33.
 | Native composition and IPC registration | `src-tauri/src/bundled_plugins.rs`, `src-tauri/src/lib.rs` |
 | Thin commands and native services | `src-tauri/src/commands/`, `src-tauri/src/services/` |
 | Package security and runtime | `src-tauri/src/plugins/` |
+| Plugin market history, version selection and update transactions | `src-tauri/src/plugins/market/`, `src-tauri/src/plugins/updates/`, `src/core/pluginHost/pluginUpdates.ts` |
 | Shared native OCR and diagnostics | `src-tauri/src/services/ocr/`, `src-tauri/src/services/diagnostics/` |
 | Website catalog, guides and routes | `website/src/content/`, `website/src/pages/` |
 | Browser tool rules and adapters | `website/src/lib/web-tools/`, `website/src/scripts/web-tools/`, `website/src/components/webTools/` |
@@ -67,6 +74,17 @@ Use explicit symmetric Rust/TypeScript contracts, `serde` serialization, typed `
 
 Screenshot media is raw IPC, not Base64 JSON: `init_screenshot_session` returns a media descriptor; `read_screenshot_media` reads authorized bytes; `prepare_screenshot_commit` returns a one-use lease; `upload_screenshot_commit` consumes PNG bytes with lease/session/action headers. Source-of-truth contracts live in `services/screenshot.rs`, `commands/screenshot.rs`, `captureTypes.ts`, and `captureSerialize.ts`.
 
+## Plugin release and update program
+
+The host and each official tool version independently from `0.1.0`. A tool's release version is its `src/plugins/<tool>/package/manifest.json`; host tags are `v<version>` and tool tags are `<tool>-v<version>`. `market.json` keeps a v1 list for old clients and an optional `historySha256` pointer to immutable release-history shards under `market-history/v1/`.
+
+- Version selection picks the highest release that is newer than the installed version, compatible with the current host build, not withdrawn and not emergency-disabled, and explains why a newer release is not offered. Rust is the final judge; the TypeScript market model mirrors its response.
+- The update lifecycle is host-managed: a check 30 seconds after launch and then every 24 hours with a 15-minute retry after failure, per-version skip, permission review, idle or restart switching, per-plugin recovery points in the registry journal, first-activation verification, rollback, user-initiated downgrade and signed emergency notices. Only a management window changes preferences or submits updates.
+- Online and offline packages share one verification: publisher signature, digest, identity, compatibility and permissions, checked against the `pluginId/version/sha256/registryRevision` the user confirmed. A market refresh never installs, downgrades or enables a plugin by itself.
+- `PUBLIC_WEB_RUNTIME_ENABLED` stays false and `src-tauri/plugin-publishers.json` lists no publisher, so the normal host cannot install an official package yet. Source completion is not release approval, and the File engine keeps its own approval policy.
+
+Decisions: [ADR 0001](../docs/adr/0001-independent-plugin-updates.md), [ADR 0002](../docs/adr/0002-plugin-release-history.md), [ADR 0003](../docs/adr/0003-host-upgrades-and-preinstalled-plugins.md). Terms: [CONTEXT.md](../CONTEXT.md).
+
 ## Platform and release boundaries
 
 - Snap: macOS custom capture/editor, smart window candidates, free selection, dimensions/radius, editable annotation objects/properties, undo/redo, copy/save/pin and shared Vision OCR. Windows remains system-launcher-only; Linux capture is unsupported. Mixed-DPI and window lifecycle still require device evidence.
@@ -79,17 +97,17 @@ Preserve `com.watson.ztool` for upgrade compatibility. Canonical storage is `~/.
 
 ## Browser toolbox and feedback
 
-`website/src/content/web-tools.ts` is the catalog: timestamp/json/base64/diff in development, image-converter/image-watermark/image-compressor in image, and markdown in text. Preserve Chinese `/tools/` and English `/en/tools/`, existing desktop guide URLs, explicit categories, shared guides, canonical/hreflang, sitemap/AI indexes and preview/error noindex. Current generation describes 36 indexable pages; verify actual routes when changing the catalog.
+`website/src/content/web-tools.ts` is the catalog: timestamp/json/base64/diff/unicode/hash/regex/sql/password/cron in development, image-converter/image-watermark/image-compressor/qrcode in image, markdown/text-cleanup in text, and date-calculator in date-calculation. The `/plugins/` and `/en/plugins/` catalog pages share the desktop `market.json` catalog. Preserve Chinese `/tools/` and English `/en/tools/`, existing desktop guide URLs, explicit categories, shared guides, canonical/hreflang, sitemap/AI indexes and preview/error noindex. Current generation asserts 56 public pages and two error pages in `website/tests/discovery-output.test.mjs`; verify actual routes when changing the catalog.
 
 Browser domain code has no desktop IPC dependency. Keep input/output local, heavy work in cancellable bounded Workers, revision checks against stale results, and Blob/Worker cleanup. Network loads for site assets/codecs/fonts remain necessary. Markdown has an opt-in single local draft and explicitly authorized external-image requests; do not broaden those exceptions to other tools or claim complete offline operation. PDF export remains searchable text with declared font/resource limits. Image outputs have explicit format/metadata/resource policies; real iPhone and full Safari image acceptance remain separate from Chrome or Markdown Safari checks.
 
-Feedback is disabled by default, click-loaded in a cross-origin iframe, and independent of tool computation. Pass only stable thread/locale context; never attach tool input/results. Nine stable threads cover the directory and eight tools, shared across locales. Anonymous plain-text submissions require moderation; only the owner replies. Preserve the service's GPL-2.0-only boundary and separate deployment, retention, cost/qualification and device gates. See [website maintenance](../docs/website.md) and [feedback maintenance](../feedback/README.md).
+Feedback is disabled by default, click-loaded in a cross-origin iframe, and independent of tool computation. Pass only stable thread/locale context; never attach tool input/results. Eighteen stable threads cover the directory and seventeen tools, shared across locales. Anonymous plain-text submissions require moderation; only the owner replies. Preserve the service's GPL-2.0-only boundary and separate deployment, retention, cost/qualification and device gates. See [website maintenance](../docs/website.md) and [feedback maintenance](../feedback/README.md).
 
 ## Change workflow
 
 For non-trivial behavior changes, produce a proposal with the user problem, scope, non-goals, affected surfaces, platform implications, and verification plan. Describe both Rust and TS sides of IPC changes and split tasks into verifiable plugin-scoped steps. Specifications should express observable behavior.
 
-Check overlapping active changes before proposing new work. As of 2026-10-23 there are 32 active changes and 158 unchecked tasks; the detailed snapshot is in the project overview. Main specs currently cover only the shell and caffeine duration; many implemented capabilities still live in unarchived change deltas. A checked task is not proof of packaged/runtime readiness. Do not archive or sync specs as an incidental part of a review.
+Check overlapping active changes before proposing new work. As of 2026-12-13 there are 48 active changes with 241 of 1458 tasks unchecked; the detailed snapshot is in the project overview. Main specs currently cover only the shell and caffeine duration; many implemented capabilities still live in unarchived change deltas. A checked task is not proof of packaged/runtime readiness. Do not archive or sync specs as an incidental part of a review.
 
 For MODIFIED requirements, retain existing scenario identifiers and full scenarios. Branding can change scenario bodies without silently dropping baseline scenarios. Changes depending on a new spec must be synced/archived in dependency order when requested.
 

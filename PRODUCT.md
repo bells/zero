@@ -1,6 +1,6 @@
 # Zero Product
 
-Updated: 2026-11-08 (everyday browser tools; desktop product direction retained). Implementation details and evidence belong in [the project overview](docs/project-overview.md); this document records product direction and design principles.
+Updated: 2026-12-13 (plugin program direction; everyday browser tools retained). Implementation details and evidence belong in [the project overview](docs/project-overview.md); this document records product direction and design principles.
 
 ## Register
 
@@ -28,7 +28,7 @@ Desktop and web serve related needs through different surfaces. The desktop host
 | Main desktop window | Full tool workspace and preferences | Richer controls, preserved tool context, tool navigation and settings |
 | Tool windows / native menus | Focused native workflows | Capture/pin, Launch, Paper and native Snap/Awake actions |
 | About window | Product identity and support | Version, website/repository links and local diagnostics |
-| Website | Product discovery and browser toolbox | Chinese/English product pages, download guidance and seventeen online tools |
+| Website | Product discovery and browser toolbox | Chinese/English product pages, download guidance, the plugin catalog and seventeen online tools |
 | Optional feedback | User-submitted product feedback | Separate, click-loaded service; moderated plain text; disabled by default |
 
 The five desktop tools are **Snap, Awake, Paper, Launch and File**. The seventeen browser tools cover timestamp, JSON, Base64/URL, comparison, Unicode, three image processors, Markdown, QR, text cleanup, hashing, JavaScript regex, SQL, date calculation, secure passwords and Cron. Categories are development (10), image (4), text (2) and dates/calculations (1). Eighteen shared-language feedback threads remain disabled by default. Browser source, automated evidence, Safari/iPhone acceptance and deployed behavior are recorded separately in the current implementation evidence.
@@ -64,9 +64,11 @@ Describe source implementation, automated checks, real-device acceptance and pub
 
 ## Current priority
 
-**下一阶段：由维护者重新体验五个桌面工具，再逐个优化一版。**
+**下一阶段：推进官方插件计划——宿主与各工具独立发版，用户从市场按需安装、更新和卸载工具。**
 
-The next product pass is a hands-on review of all five desktop tools. Capture concrete friction, reproduce it, and make bounded improvements to entry points, interaction, feedback and stability. Keep the compact tray / full workspace distinction and validate the affected native workflow. This is a direction, not a claim that the review or its fixes have already happened.
+The current product pass is the independent plugin program recorded in [ADR 0003](docs/adr/0003-host-upgrades-and-preinstalled-plugins.md): each tool ships as its own signed package while the host keeps owning native capability, permissions and lifecycle. It must satisfy the ordinary-user path the maintainer set on 2026-11-15: download Core, install only a chosen tool, use it, close and reopen it, disable or uninstall it, restart Zero without it being reinstalled, and reinstall it with settings kept. The maintainer's hands-on review of all five desktop tools continues inside that work; capture concrete friction, reproduce it, and keep improvements bounded per plugin, preserving the compact tray / full workspace distinction.
+
+Source progress, device evidence and release status are recorded separately in the project overview and OpenSpec tasks. Nothing here is a claim that the review is finished or that an official package has been released: the publisher trust list is empty, the market lists no installable package, the public Web runtime is closed and the File engine candidate is unapproved.
 
 Continue maintaining the website toolbox introduced during October 2026. Preserve its bilingual catalog, local processing, usable exports and honest device limits. Adding new tools or porting browser tools to desktop requires its own scoped decision and specification.
 
