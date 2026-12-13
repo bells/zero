@@ -985,8 +985,12 @@ mod tests {
         sessions.begin(&caller, &request, &live, true, now).unwrap();
         let sessions = Mutex::new(sessions);
         let (held_tx, held_rx) = std::sync::mpsc::channel();
+        let (returned_tx, returned_rx) = std::sync::mpsc::channel();
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         let (done_tx, done_rx) = std::sync::mpsc::channel();
+        // Only ends a hung publication. The ordering below is the assertion, so
+        // a slow runner cannot turn a correct publication into a failure.
+        let hang = std::time::Duration::from_secs(30);
         let admitted = std::thread::scope(|scope| {
             let scheduler = &scheduler;
             scope.spawn(move || {
@@ -994,6 +998,8 @@ mod tests {
                     .transaction(|state| {
                         state.next_generation += 1; // A legitimate peer mutation holds journal admission.
                         held_tx.send(()).unwrap();
+                        // Admission stays held until the publication has returned.
+                        let _ = returned_rx.recv_timeout(hang);
                         release_rx.recv().unwrap();
                         Ok(())
                     })
@@ -1012,11 +1018,12 @@ mod tests {
                         .map_err(|_| super::super::session::error("schedule.busy"))
                 });
                 drop(authorization);
+                let _ = returned_tx.send(());
                 done_tx
                     .send(result.map(|published| published.finish()))
                     .unwrap();
             });
-            let result = done_rx.recv_timeout(std::time::Duration::from_millis(150));
+            let result = done_rx.recv_timeout(hang);
             // Exercise the same independent observer used by native workers. A
             // clock-injected expiry must close its session while journal IO is held.
             let mut cleanup_progressed = false;
