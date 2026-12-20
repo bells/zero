@@ -160,3 +160,56 @@ test("Snap PNG upload and File jobs use scoped transport without exposing OS pat
   response = {...job, outputName: "/private/test.docx"};
   assert.equal((await bridge.request("documents.status", {id})).error?.code, "transport.invalid");
 });
+
+test("Snap pin export and OCR jobs accept exact DTOs only", async () => {
+  const {createZeroBridge} = await import("/private/tmp/zero-tests/sdk/index.js");
+  const id = "a".repeat(64), jobId = "b".repeat(64);
+  const session = {sessionId:"c".repeat(64),generation:3,pluginId:"test.qa",pluginVersion:"0.1.0",apiVersion:"1.0.0",surfaceId:"test.qa.main",registryRevision:1};
+  const issued = [];
+  let value;
+  const bridge = createZeroBridge({session, ready: async () => session, cancel: async () => {},
+    request: async request => { issued.push([request.method, request.payload]); return {requestId: request.requestId, ok: true, value}; },
+  }, new AbortController().signal);
+  const lease = {leaseId: jobId, maxBytes: 32 * 1024 * 1024};
+  value = lease;
+  assert.deepEqual(await bridge.request("screen.prepareCaptureExport", {captureId: id, action: "pin"}), {ok: true, value: lease});
+
+  const available = {available: true, languages: ["zh-Hans", "en-US"], reason: null};
+  value = available;
+  assert.deepEqual(await bridge.request("screen.ocrCapability", {}), {ok: true, value: available});
+  value = {...available, available: false};
+  assert.equal((await bridge.request("screen.ocrCapability", {})).error.code, "transport.invalid");
+  value = {available: false, languages: [], reason: "unsupportedPlatform"};
+  assert.deepEqual(await bridge.request("screen.ocrCapability", {}), {ok: true, value});
+
+  value = {jobId};
+  assert.deepEqual(await bridge.request("screen.startCaptureOcr", {captureId: id, region: {x: 0, y: 0, width: 10.5, height: 20}}), {ok: true, value});
+  assert.deepEqual(issued.at(-1), ["screen.startCaptureOcr", {captureId: id, region: {x: 0, y: 0, width: 10.5, height: 20}}]);
+  const line = (text, confidence) => ({text, bounds: {x: 0, y: 0, width: 40, height: 12}, confidence});
+  const completed = {jobId, revision: 2, status: "completed", error: null, expiresAtMs: Date.now() + 600_000,
+    result: {width: 1400, height: 1800, lines: [line("Zero OCR synthetic page", 0.9)], warnings: []}};
+  value = completed;
+  assert.deepEqual(await bridge.request("screen.captureOcrStatus", {jobId}), {ok: true, value: completed});
+  value = null;
+  assert.deepEqual(await bridge.request("screen.captureOcrStatus", {jobId}), {ok: true, value: null});
+  for (const invalid of [
+    {...completed, status: "recognizing"},
+    {...completed, error: "timeout"},
+    {...completed, result: {...completed.result, lines: [line("x", 1.2)]}},
+    {...completed, result: {...completed.result, lines: [{text: "x", bounds: {x: 0, y: 0, width: 1}, confidence: 0.5}]}},
+    {...completed, result: {...completed.result, lines: [{text: "x", bounds: {x: 0, y: 0, width: 1, height: 1}, confidence: "0.5"}]}},
+    {...completed, text: "recognized text outside the result"},
+    {...completed, status: "failed", error: "unknownFailure", result: null},
+  ]) {
+    value = invalid;
+    assert.equal((await bridge.request("screen.captureOcrStatus", {jobId})).error.code, "transport.invalid", JSON.stringify(invalid).slice(0, 80));
+  }
+  for (const status of [{...completed, status: "failed", error: "timeout", result: null}, {...completed, status: "cancelled", result: null}]) {
+    value = status;
+    assert.equal((await bridge.request("screen.captureOcrStatus", {jobId})).ok, true);
+  }
+  value = null;
+  for (const [method, payload] of [["screen.cancelCaptureOcr", {jobId}], ["screen.clearCaptureOcr", {jobId}], ["screen.copyCaptureText", {text: "edited text"}]]) {
+    assert.deepEqual(await bridge.request(method, payload), {ok: true, value: null});
+  }
+});

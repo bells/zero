@@ -168,6 +168,7 @@ pub fn get_plugin_registry_snapshot(
         Ok(crate::plugins::protocol::PluginRegistrySnapshot {
             revision: r.revision(),
             records: r.records().to_vec(),
+            legacy: r.legacy_tools(),
         })
     })
 }
@@ -443,6 +444,101 @@ pub async fn set_plugin_enabled(
                 lifecycle_result?;
                 Ok(record)
             })
+    })
+    .await
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreinstallFailure {
+    pub plugin_id: String,
+    pub reason: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreinstallRestoreResult {
+    pub installed: Vec<PluginRecord>,
+    pub failed: Vec<PreinstallFailure>,
+}
+
+#[tauri::command]
+pub fn get_preinstall_status(
+    window: tauri::WebviewWindow,
+    bundle: State<'_, crate::plugins::preinstall::PreinstallBundleState>,
+    registry_state: State<'_, PluginRegistryState>,
+) -> Result<Option<crate::plugins::preinstall::PreinstallStatus>, String> {
+    management(window.label())?;
+    let error = bundle.error.clone();
+    match bundle.bundle.as_ref() {
+        Some(bundle) => registry_state
+            .read_registry(|registry| bundle.status(registry, error))
+            .map(Some),
+        // An unreadable bundle is reported; no bundle at all is simply absent.
+        None => match error {
+            Some(error) => Err(error),
+            None => Ok(None),
+        },
+    }
+}
+
+/// Explicit user action. Installs the tools this build ships that are not
+/// installed; it never replaces, enables or downgrades an installed tool.
+#[tauri::command]
+pub async fn restore_preinstalled_plugins(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<PreinstallRestoreResult, String> {
+    management(window.label())?;
+    run_plugin_worker(app, move |app| {
+        let bundle = app
+            .state::<crate::plugins::preinstall::PreinstallBundleState>()
+            .bundle
+            .clone()
+            .ok_or("preinstall.unavailable")?;
+        app.state::<crate::plugins::lifecycle::LifecycleCoordinator>()
+            .run_many(
+                bundle
+                    .packages
+                    .iter()
+                    .map(|package| package.plugin_id.as_str()),
+                || {
+                    let report = app
+                        .state::<PluginRegistryState>()
+                        .with_registry(|registry| registry.restore_preinstalled(&bundle))?;
+                    let _ = crate::services::status_bar::refresh_status_bar(app);
+                    let mut errors = Vec::new();
+                    for record in &report.installed {
+                        if let Err(error) = crate::plugins::lifecycle::changed(
+                            app,
+                            &record.name,
+                            record.enabled,
+                            "restored",
+                            None,
+                        ) {
+                            errors.push(format!("{}: {error}", record.name));
+                        }
+                    }
+                    // The registry committed even if a native adapter fails;
+                    // every window must still receive the authoritative revision.
+                    publish_registry(
+                        app,
+                        report.installed.iter().map(|r| r.name.clone()).collect(),
+                        "restored",
+                    );
+                    if !errors.is_empty() {
+                        return Err(errors.join("; "));
+                    }
+                    Ok(PreinstallRestoreResult {
+                        installed: report.installed,
+                        failed: report
+                            .failed
+                            .into_iter()
+                            .map(|(plugin_id, reason)| PreinstallFailure { plugin_id, reason })
+                            .collect(),
+                    })
+                },
+            )
     })
     .await
 }

@@ -23,6 +23,7 @@
           <button type="button" data-tool="pen" aria-pressed="false">Pen</button>
           <button type="button" data-tool="text" aria-pressed="false">Text</button>
           <button type="button" data-tool="mosaic" aria-pressed="false">Mosaic</button>
+          <button type="button" data-tool="pin" aria-pressed="false">Pin</button>
         </div>
         <div class="style-controls">
           <label><span id="color-label">Color</span><input type="color" id="color" value="#ef565d"></label>
@@ -37,7 +38,20 @@
         <button type="button" id="copy">Copy image</button>
         <button type="button" id="save">Save PNG</button>
         <button type="button" id="pin" aria-pressed="false">Keep on top</button>
+        <button type="button" id="ocr-button">Recognize text</button>
       </footer>
+      <section id="ocr" class="ocr" aria-labelledby="ocr-title" hidden>
+        <div class="ocr-heading">
+          <h3 id="ocr-title">Recognized text</h3>
+          <div class="controls">
+            <button type="button" id="ocr-cancel">Cancel</button>
+            <button type="button" id="ocr-copy">Copy text</button>
+            <button type="button" id="ocr-clear">Clear</button>
+          </div>
+        </div>
+        <p id="ocr-status" role="status" aria-live="polite"></p>
+        <textarea id="ocr-text" spellcheck="false" aria-label="Recognized text"></textarea>
+      </section>
     </section>
   </main>
   <script type="module" src="./entry.ts"></script>

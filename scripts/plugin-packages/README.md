@@ -4,6 +4,8 @@ The five Zero tools provide independent package sources. Build a single tool wit
 
 GitHub Actions uses the same builder in one job per tool. The explicit development preview workflow publishes only development archives to a prerelease, then updates the development market index. See [plugin distribution](../../docs/plugins/publishing-github-releases.md).
 
+`pnpm package:preinstall <output-dir> <archive.zplugin>... [--trust-config <public-json>]` lays out the `preinstall/` directory a Standard build ships: `preinstall.json`, each archive and, for `zero.*` identities, the publisher sidecar. An official archive must carry a signature the selected public trust accepts, or nothing is written. The index digest is measured from the bytes that ship. Other identities are copied as an ordinary import without a sidecar, which is how `example.*` preview archives exercise the seed path in a debug build. This does not make Standard use packages; see [packaging](../../docs/packaging.md).
+
 Use the repository's locked Node 24 / pnpm 10.33 toolchain. Install dependencies with `pnpm install --frozen-lockfile` before building. The builder never installs dependencies or executes a plugin's Vite/PostCSS config, package scripts or environment files.
 
 ```sh

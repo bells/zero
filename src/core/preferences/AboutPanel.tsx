@@ -18,6 +18,7 @@ export function AboutPanel({ plugins, summary, t }: AboutPanelProps) {
   const busy = d.pending !== null;
   const counts = [
     ["about.bundled", summary?.bundled ?? plugins.length], ["about.market", summary?.market ?? 0],
+    ["about.preinstalled", summary?.preinstalled ?? 0],
     ["about.local", summary?.local ?? 0], ["about.disabled", summary?.disabled ?? 0],
     ["about.failed", summary?.failed ?? 0], ["about.incompatible", summary?.incompatible ?? 0],
   ] as const;

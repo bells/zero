@@ -325,7 +325,7 @@ struct PluginMessage {
     message: String,
 }
 
-fn begin_request(
+pub(crate) fn begin_request(
     app: &tauri::AppHandle,
     caller: &str,
     request: &super::protocol::PluginRequest,
@@ -378,12 +378,29 @@ pub async fn plugin_upload(
     if bytes.is_empty() || bytes.len() > capture_runtime::MAX_CAPTURE_BYTES {
         return Err(error("request.tooLarge"));
     }
-    let caller = window.label().to_owned();
+    upload_capture(
+        app,
+        window.label().to_owned(),
+        request,
+        input.lease_id,
+        bytes.clone(),
+    )
+    .await
+}
+
+/// Admits one binary export for `caller` and redeems its lease.
+#[cfg(all(target_os = "macos", feature = "screen-capture"))]
+pub async fn upload_capture(
+    app: tauri::AppHandle,
+    caller: String,
+    request: super::protocol::PluginRequest,
+    lease_id: String,
+    bytes: Vec<u8>,
+) -> Result<PluginResponse, PluginError> {
     begin_request(&app, &caller, &request)?;
-    let bytes = bytes.clone();
     let response_id = request.request_id.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let result = capture_runtime::upload(&app, &caller, &request, &input.lease_id, bytes);
+        let result = super::capture_runtime::upload(&app, &caller, &request, &lease_id, bytes);
         if let Ok(mut sessions) = app.state::<WebSessions>().0.lock() {
             let _ = sessions.finish(&caller, &request, Instant::now());
         }
@@ -401,6 +418,13 @@ pub async fn plugin_upload(
             error,
         },
     })
+}
+
+/// The only application command a pinned-image window may call.
+#[cfg(all(target_os = "macos", feature = "screen-capture"))]
+#[tauri::command]
+pub fn plugin_pin_close(window: WebviewWindow, app: tauri::AppHandle) -> Result<(), PluginError> {
+    super::capture_runtime::close_pin(&app, window.label())
 }
 
 #[tauri::command]
@@ -438,7 +462,12 @@ pub async fn plugin_invoke(
             method @ (PluginMethod::ScreenCaptureDisplay(_)
             | PluginMethod::ScreenReleaseCapture(_)
             | PluginMethod::ScreenSetCapturePinned(_)
-            | PluginMethod::ScreenPrepareCaptureExport(_)) => {
+            | PluginMethod::ScreenPrepareCaptureExport(_)
+            | PluginMethod::ScreenStartCaptureOcr(_)
+            | PluginMethod::ScreenCaptureOcrStatus(_)
+            | PluginMethod::ScreenCancelCaptureOcr(_)
+            | PluginMethod::ScreenClearCaptureOcr(_)
+            | PluginMethod::ScreenCopyCaptureText(_)) => {
                 #[cfg(all(target_os = "macos", feature = "screen-capture"))]
                 {
                     super::capture_runtime::dispatch(&app, &caller, &request, method)
@@ -447,6 +476,39 @@ pub async fn plugin_invoke(
                 {
                     let _ = method;
                     Err(error("api.unavailable"))
+                }
+            }
+            PluginMethod::ScreenOcrCapability(_) => {
+                // The probe answers on every platform so a package can hide
+                // text recognition where no native provider is compiled.
+                #[cfg(all(target_os = "macos", feature = "screen-capture"))]
+                {
+                    super::capture_runtime::dispatch(&app, &caller, &request, method)
+                }
+                #[cfg(not(all(target_os = "macos", feature = "screen-capture")))]
+                {
+                    let _ = method;
+                    let unavailable = serde_json::json!({
+                        "available": false, "languages": [], "reason": "unsupportedPlatform"
+                    });
+                    #[cfg(any(target_os = "macos", target_os = "windows"))]
+                    {
+                        with_live_capabilities(
+                            &app,
+                            &caller,
+                            &request,
+                            &["screen.capture"],
+                            |sessions| {
+                                sessions.finish(&caller, &request, Instant::now())?;
+                                Ok(unavailable)
+                            },
+                        )
+                    }
+                    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+                    {
+                        let _ = (&app, &caller, &request);
+                        Err(error("api.unavailable"))
+                    }
                 }
             }
             PluginMethod::ScreenCommitCaptureExport(_) => Err(error("request.binaryRequired")),
@@ -815,6 +877,8 @@ pub fn revoke(app: &tauri::AppHandle, plugin: &str) -> Result<(), PluginError> {
         .revoke(plugin);
     app.state::<crate::services::network_fetch::NetworkFetchState>()
         .revoke(plugin);
+    #[cfg(all(target_os = "macos", feature = "screen-capture"))]
+    super::capture_runtime::revoke_plugin(app, plugin);
     #[cfg(all(target_os = "macos", feature = "file-engine", debug_assertions))]
     app.state::<super::document_runtime::DocumentState>()
         .revoke(plugin);

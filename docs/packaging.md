@@ -24,7 +24,7 @@ pnpm package:desktop --profile core --target aarch64-apple-darwin --ci
 pnpm package:desktop --profile standard --target aarch64-apple-darwin --ci
 ```
 
-产物在 build/packages/core 和 build/packages/standard（被 Git 忽略）。官方 macOS 打包仅提供 Apple Silicon（M 系列，aarch64-apple-darwin）；Windows 在 Windows 上使用 x86_64-pc-windows-msvc。脚本统一控制前端配置和 Cargo features，并使用锁文件。
+产物在 build/packages/core 和 build/packages/standard（被 Git 忽略）。官方 macOS 打包仅提供 Apple Silicon（M 系列，aarch64-apple-darwin）；Windows 在 Windows 上使用 x86_64-pc-windows-msvc。脚本统一控制前端配置和 Cargo features，并使用锁文件。core 的 Cargo 特性 `screen-capture` 同时带入 macOS Vision：安装后的 Snap 包依靠它完成截图、钉图与文字识别。Windows 的 core 没有包的识别提供方，Snap 包在那里只打开系统截图工具。
 
 每组包含安装包、sizes.json、sizes.md、SHA256SUMS.txt。比较同平台/同架构/同格式安装包；bytes 是下载文件原始字节，MiB 为 bytes/1048576。installedAppBytes 单列 macOS .app 的文件内容体积。Windows 不把安装器体积误当安装后体积。
 
@@ -37,6 +37,10 @@ pnpm package:desktop --profile standard --target aarch64-apple-darwin --ci
 手动运行只产生 Actions artifacts，不创建 tag 或 Release。推送与应用版本一致的 tag 时（当前为 `v0.1.0`），构建成功后附加到对应 **Draft Release**，保持草稿状态。已发布 Release 的附件拒绝覆盖；不自动发布。
 
 本次为本地试用包，未接入开发者证书签名/Apple 公证或 Windows Authenticode。macOS 默认使用完整 .app 的 ad-hoc 签名（signingIdentity 为 -；如提供 APPLE_SIGNING_IDENTITY 则使用该身份）；下载包可能受 Gatekeeper/Windows SmartScreen 提示限制。File 发行策略保持不变；full 的构建成功不代表其签名引擎已获批准。
+
+## 预装包目录（尚未接入正式 standard）
+
+`pnpm package:preinstall <输出目录> <包>...` 把 `.zplugin` 及 `zero.*` 的签名 sidecar 组装成宿主可读取的 `preinstall/` 目录，索引摘要取自实际交付的字节。官方包必须带有 `src-tauri/plugin-publishers.json` 认可的签名；该文件目前为空，因此现在无法组装含官方包的目录。试用 standard 仍内置四个静态工具，`package:desktop` 不读取也不打包这个目录。切换条件与现状见[预装种子记录](../openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)。
 
 ## 验证边界
 

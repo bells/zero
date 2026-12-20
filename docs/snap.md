@@ -48,3 +48,9 @@ macOS 窗口候选改为一次 CoreGraphics 快照，保留前后顺序、过滤
 **English:** Development captures now optimize the existing pixel/PNG dependencies, skip disposed initialization, and load the hidden capture surface before mounting React to avoid the Suspense fallback delay. Menu capture explicitly releases the native menu, retaining the previous delay only as a fallback. Pixels remain freshly captured and lossless; release settings are unchanged. Native timings, browser tests and remaining device checks are recorded separately.
 
 阶段不能直接相加：`webview_build` 返回时前端尚未初始化，`trigger_to_reveal` 也不包含菜单退场时间。端到端应从 `snap_entry:*` 时间戳算到 native show 返回，并单列后续 frame acknowledgment；它们都不是物理显示器的精确呈现时刻。详细数字与最终原生验收边界见 [启动性能记录](../openspec/changes/refine-snap-entry-shortcuts-and-startup/evidence/startup-performance-2026-10-28.md)，其他变更见 [实施记录](../openspec/changes/refine-snap-entry-shortcuts-and-startup/evidence/implementation.md)。
+
+## 独立包的钉图与文字识别
+
+2026-12-20，独立包 `src/plugins/screenshot/package/` 补上钉图与 OCR，经 `src/sdk` 调用宿主，不导入内置模块或 Tauri API。钉图是编辑器里的一个工具：拖出区域后，包把该区域连同标注渲染成 PNG，以 `pin` 导出动作申请单次租约并上传原始字节；宿主打开自己的置顶窗口显示，窗口、像素与清理都由 `plugins/capture_runtime.rs` 持有。文字识别以当前裁剪区域为输入：包调用 `screen.startCaptureOcr` 后轮询状态，结果可编辑并由用户显式复制；宿主只识别原图像素。
+
+内置模块的截图窗口、`pin-*` 窗口与选区 OCR 保持不变，两者并存到正式构建切换到包为止。`examples/snap_package_smoke.rs` 在临时注册表安装 `example.snap`，验证置顶钉图窗口、拖拽与关闭的权限边界、真实 Vision 识别和吊销清理；它不截屏、不写剪贴板。真实截屏到钉图/识别的手势、屏幕录制授权流程和 Windows 仍待维护者真机验收，见[实施记录](../openspec/changes/enable-core-market-tools/evidence/snap-pin-ocr-2026-12-20.md)。

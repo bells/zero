@@ -4,9 +4,12 @@ import { createRegistryRefresh } from "./registryRefresh";
 import type { PluginRegistrySnapshot, PluginRegistryChanged } from "./protocol/contracts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
+  LegacyToolIntent,
   PluginIdentityInput,
   PluginLifecycleResult,
   PluginRecord,
+  PreinstallRestoreResult,
+  PreinstallStatus,
   SetPluginEnabledInput,
 } from "./contracts";
 import {
@@ -22,6 +25,9 @@ export interface PluginHostLifecycleService {
   uninstallPlugin(input: PluginIdentityInput): Promise<PluginLifecycleResult>;
   setPluginEnabled(input: SetPluginEnabledInput): Promise<PluginRecord>;
   restoreBundledPlugins(): Promise<PluginRecord[]>;
+  /** `null` when this build ships no preinstalled tools. */
+  preinstallStatus(): Promise<PreinstallStatus | null>;
+  restorePreinstalled(): Promise<PreinstallRestoreResult>;
 }
 
 export function usePluginHost(
@@ -29,6 +35,9 @@ export function usePluginHost(
 ) {
   const updates = usePluginUpdates();
   const [records, setRecords] = useState<PluginRecord[]>([]);
+  const [legacy, setLegacy] = useState<LegacyToolIntent[]>([]);
+  const [preinstall, setPreinstall] = useState<PreinstallStatus | null>(null);
+  const [preinstallError, setPreinstallError] = useState<string | null>(null);
   const [selectedPluginName, setSelectedPluginName] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
@@ -48,22 +57,35 @@ export function usePluginHost(
 
   const refresh = useMemo(() => createRegistryRefresh(
     () => service.registrySnapshot(),
-    snapshot => setRecords(snapshot.records),
+    snapshot => {
+      setRecords(snapshot.records);
+      setLegacy(snapshot.legacy ?? []);
+    },
   ), [service]);
+  // A bundle that cannot be read is reported, never shown as "nothing shipped".
+  const loadPreinstall = useCallback(async () => {
+    try {
+      setPreinstall(await service.preinstallStatus());
+      setPreinstallError(null);
+    } catch (statusError) {
+      setPreinstall(null);
+      setPreinstallError(statusError instanceof Error ? statusError.message : String(statusError));
+    }
+  }, [service]);
   const loadPlugins = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-    try { await refresh.refresh(); }
+    try { await refresh.refresh(); await loadPreinstall(); }
     catch (loadError) { setError(loadError instanceof Error ? loadError.message : String(loadError)); throw loadError; }
     finally { setIsLoading(false); }
-  }, [refresh]);
+  }, [loadPreinstall, refresh]);
 
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     const onError = (cause: unknown) => { if (!disposed) setError(String(cause)); };
     void listen<PluginRegistryChanged>("plugin-registry-changed", event => {
-      void refresh.refresh(event.payload.revision).catch(onError);
+      void refresh.refresh(event.payload.revision).then(loadPreinstall).catch(onError);
     }).then(cleanup => {
       if (disposed) cleanup(); else { unlisten = cleanup; void loadPlugins().catch(onError); }
     }).catch(onError);
@@ -71,7 +93,7 @@ export function usePluginHost(
     const onFocus = () => { void refresh.refresh().catch(onError); };
     window.addEventListener("focus", onFocus);
     return () => { disposed = true; unlisten?.(); window.removeEventListener("focus", onFocus); };
-  }, [loadPlugins, refresh]);
+  }, [loadPlugins, loadPreinstall, refresh]);
 
   useEffect(() => {
     if (derivedState.activePlugin?.name && derivedState.activePlugin.name !== selectedPluginName) {
@@ -119,6 +141,11 @@ export function usePluginHost(
     [runLifecycleAction, service],
   );
 
+  const restorePreinstalled = useCallback(
+    () => runLifecycleAction(() => service.restorePreinstalled()),
+    [runLifecycleAction, service],
+  );
+
   return {
     ...hostState,
     updates,
@@ -127,6 +154,10 @@ export function usePluginHost(
     setPluginEnabled,
     uninstallPlugin,
     restoreBundledPlugins,
+    restorePreinstalled,
+    legacy,
+    preinstall,
+    preinstallError,
   };
 }
 

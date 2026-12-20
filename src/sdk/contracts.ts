@@ -189,9 +189,33 @@ export interface ScreenCapture {
   height: number;
   url: string;
 }
-export type CaptureExportAction = "copy" | "save";
+/** `pin` opens the edited region in its own always-on-top window. */
+export type CaptureExportAction = "copy" | "save" | "pin";
 export interface CaptureExportLease { leaseId: string; maxBytes: number }
 export interface CaptureExportResult { cancelled: boolean }
+export interface OcrRect { x: number; y: number; width: number; height: number }
+export interface OcrLine { text: string; bounds: OcrRect; confidence: number }
+export interface OcrPageResult {
+  width: number;
+  height: number;
+  lines: OcrLine[];
+  warnings: string[];
+}
+export type OcrFailure =
+  | "unsupportedPlatform" | "providerUnavailable" | "languageUnavailable" | "invalidInput"
+  | "resourceLimit" | "busy" | "timeout" | "cancelled" | "recognitionFailed" | "unauthorized";
+/** `reason` is set only when text recognition is unavailable on this host. */
+export interface CaptureOcrCapability { available: boolean; languages: string[]; reason: string | null }
+export type CaptureOcrStatus = "recognizing" | "completed" | "failed" | "cancelled";
+/** One recognition job per view; recognized text expires with the job. */
+export interface CaptureOcrJob {
+  jobId: string;
+  revision: number;
+  status: CaptureOcrStatus;
+  result: OcrPageResult | null;
+  error: OcrFailure | null;
+  expiresAtMs: number;
+}
 
 export type DocumentDirection = "pdfToDocx" | "docxToPdf";
 export type DocumentJobStatus = "preparing" | "running" | "cancelling" | "completed" | "failed" | "cancelled";
@@ -217,6 +241,12 @@ export interface PluginMethodMap {
   "screen.setCapturePinned": {input:{captureId:string;pinned:boolean};output:null};
   "screen.prepareCaptureExport": {input:{captureId:string;action:CaptureExportAction};output:CaptureExportLease};
   "screen.commitCaptureExport": {input:{leaseId:string};output:CaptureExportResult};
+  "screen.ocrCapability": {input:Record<string, never>;output:CaptureOcrCapability};
+  "screen.startCaptureOcr": {input:{captureId:string;region:OcrRect};output:{jobId:string}};
+  "screen.captureOcrStatus": {input:{jobId:string};output:CaptureOcrJob|null};
+  "screen.cancelCaptureOcr": {input:{jobId:string};output:null};
+  "screen.clearCaptureOcr": {input:{jobId:string};output:null};
+  "screen.copyCaptureText": {input:{text:string};output:null};
   "documents.chooseInput": {input:Record<string, never>;output:DocumentInput|null};
   "documents.start": {input:{id:string};output:DocumentJob|null};
   "documents.status": {input:{id:string};output:DocumentJob};

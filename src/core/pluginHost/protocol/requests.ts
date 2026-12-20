@@ -22,11 +22,26 @@ export function parsePluginRequest(value: unknown): PluginRequest | null {
         ? {...common, method:value.method, payload:{captureId:payload.captureId, pinned:payload.pinned}} : null;
     case "screen.prepareCaptureExport":
       return fields(payload, ["captureId", "action"]) && catalogToken(payload.captureId)
-        && (payload.action === "copy" || payload.action === "save")
+        && (payload.action === "copy" || payload.action === "save" || payload.action === "pin")
         ? {...common, method:value.method, payload:{captureId:payload.captureId, action:payload.action}} : null;
     case "screen.commitCaptureExport":
       return fields(payload, ["leaseId"]) && catalogToken(payload.leaseId)
         ? {...common, method:value.method, payload:{leaseId:payload.leaseId}} : null;
+    case "screen.ocrCapability":
+      return fields(payload, []) ? {...common, method:value.method, payload:{}} : null;
+    case "screen.startCaptureOcr": {
+      if (!fields(payload, ["captureId", "region"]) || !catalogToken(payload.captureId) || !region(payload.region)) return null;
+      const {x, y, width, height} = payload.region;
+      return {...common, method:value.method, payload:{captureId:payload.captureId, region:{x, y, width, height}}};
+    }
+    case "screen.captureOcrStatus":
+    case "screen.cancelCaptureOcr":
+    case "screen.clearCaptureOcr":
+      return fields(payload, ["jobId"]) && catalogToken(payload.jobId)
+        ? {...common, method:value.method, payload:{jobId:payload.jobId}} : null;
+    case "screen.copyCaptureText":
+      return fields(payload, ["text"]) && typeof payload.text === "string"
+        ? {...common, method:value.method, payload:{text:payload.text}} : null;
     case "documents.start":
     case "documents.status":
     case "documents.cancel":
@@ -80,6 +95,10 @@ export function parsePluginRequest(value: unknown): PluginRequest | null {
 }
 function catalogToken(value: unknown): value is string {
   return typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+}
+function region(value: unknown): value is Record<"x" | "y" | "width" | "height", number> {
+  return record(value) && fields(value, ["x", "y", "width", "height"])
+    && [value.x, value.y, value.width, value.height].every(n => typeof n === "number" && Number.isFinite(n));
 }
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

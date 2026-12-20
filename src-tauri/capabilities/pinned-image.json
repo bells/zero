@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "pinned-image",
+  "description": "Narrow IPC capability for host-owned pinned image windows of installed capture plugins",
+  "windows": [
+    "plugin-pin-*"
+  ],
+  "permissions": [
+    "core:window:allow-start-dragging"
+  ]
+}

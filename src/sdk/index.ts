@@ -108,6 +108,24 @@ function validOutput(method: PluginMethod, value: JsonValue): boolean {
   if (method === "screen.prepareCaptureExport") return exact(value, ["leaseId", "maxBytes"])
     && token(value.leaseId) && positiveInteger(value.maxBytes, MAX_CAPTURE_UPLOAD_BYTES);
   if (method === "screen.commitCaptureExport") return exact(value, ["cancelled"]) && typeof value.cancelled === "boolean";
+  if (method === "screen.ocrCapability") return exact(value, ["available", "languages", "reason"])
+    && typeof value.available === "boolean" && Array.isArray(value.languages)
+    && value.languages.length <= 64
+    && value.languages.every(language => typeof language === "string" && language.length > 0 && language.length <= 32)
+    && (value.available ? value.reason === null : value.languages.length === 0 && typeof value.reason === "string");
+  if (method === "screen.startCaptureOcr") return exact(value, ["jobId"]) && token(value.jobId);
+  if (method === "screen.captureOcrStatus") {
+    if (value === null) return true;
+    if (!exact(value, ["jobId", "revision", "status", "result", "error", "expiresAtMs"])
+      || !token(value.jobId) || !positiveInteger(value.revision, Number.MAX_SAFE_INTEGER)
+      || !nonnegative(value.expiresAtMs)) return false;
+    if (value.status === "completed") return value.error === null && validOcrPage(value.result);
+    if (value.status === "failed") return value.result === null && typeof value.error === "string"
+      && ["unsupportedPlatform", "providerUnavailable", "languageUnavailable", "invalidInput", "resourceLimit",
+        "busy", "timeout", "cancelled", "recognitionFailed", "unauthorized"].includes(value.error);
+    return (value.status === "recognizing" || value.status === "cancelled")
+      && value.result === null && value.error === null;
+  }
   if (method === "documents.chooseInput") return value === null
     || exact(value, ["id", "fileName", "direction", "sizeBytes"]) && token(value.id) && safeFileName(value.fileName)
       && (value.direction === "pdfToDocx" || value.direction === "docxToPdf")
@@ -174,6 +192,19 @@ function catalogOffset(value: JsonValue | undefined): boolean {
 }
 function exact(value:JsonValue, keys:string[]): value is {[key:string]:JsonValue} {return record(value) && Object.keys(value).length===keys.length && keys.every(key=>key in value);}
 function token(value:JsonValue|undefined):boolean {return typeof value==="string" && /^[a-f0-9]{64}$/.test(value);}
+function validOcrPage(value: JsonValue | undefined): boolean {
+  return record(value) && exact(value, ["width", "height", "lines", "warnings"])
+    && positiveInteger(value.width, 8192) && positiveInteger(value.height, 8192)
+    && value.width * value.height <= 24_000_000
+    && Array.isArray(value.warnings) && value.warnings.every(warning => typeof warning === "string")
+    && Array.isArray(value.lines) && value.lines.length <= 10_000 && value.lines.every(line => {
+      if (!record(line) || !exact(line, ["text", "bounds", "confidence"]) || typeof line.text !== "string"
+        || typeof line.confidence !== "number" || !(line.confidence >= 0 && line.confidence <= 1)) return false;
+      const { bounds } = line;
+      return record(bounds) && exact(bounds, ["x", "y", "width", "height"])
+        && [bounds.x, bounds.y, bounds.width, bounds.height].every(n => typeof n === "number" && Number.isFinite(n));
+    });
+}
 function imageSize(value:{[key:string]:JsonValue}, max:number):boolean {return typeof value.byteLength==="number" && Number.isSafeInteger(value.byteLength) && value.byteLength>0 && value.byteLength<=max && typeof value.width==="number" && Number.isSafeInteger(value.width) && value.width>0 && typeof value.height==="number" && Number.isSafeInteger(value.height) && value.height>0 && value.width*value.height<=40_000_000;}
 function validPowerLease(value: JsonValue): boolean {
   return value !== null && typeof value === "object" && !Array.isArray(value)

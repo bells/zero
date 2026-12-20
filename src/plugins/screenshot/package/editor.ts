@@ -1,4 +1,4 @@
-import { outputRegion, paint, pickAnnotation, regionBetween, shift, type Annotation, type Point, type Scene, type Tool } from "./scene.js";
+import { intersection, outputRegion, paint, pickAnnotation, regionBetween, shift, type Annotation, type Point, type Region, type Scene, type Tool } from "./scene.js";
 
 const MAX_HISTORY = 64;
 const MAX_ANNOTATIONS = 100;
@@ -27,6 +27,7 @@ export class CaptureEditor {
     private readonly canvas: HTMLCanvasElement,
     private readonly controls: () => { tool: Tool; color: string; width: number; text: string },
     private readonly changed: () => void,
+    private readonly pinRegion: (region: Region) => void,
     signal: AbortSignal,
   ) {
     canvas.addEventListener("pointerdown", this.startDrag, { signal });
@@ -129,6 +130,13 @@ export class CaptureEditor {
     if (!drag || drag.pointerId !== event.pointerId) return;
     if (keep) this.moveDrag(event);
     this.dragging = null;
+    if (keep && drag.tool === "pin") {
+      this.render();
+      // A pin never changes the scene: it shows one output region elsewhere.
+      const region = this.image && intersection(regionBetween(drag.from, drag.to), outputRegion(this.image, this.scene.crop));
+      if (region && region.width >= 4 && region.height >= 4) this.pinRegion(region);
+      return;
+    }
     const scene = keep && this.image ? this.previewScene(drag, true) : this.scene;
     if (scene !== this.scene) this.commit(scene);
     else this.render();
@@ -187,16 +195,30 @@ export class CaptureEditor {
     if (!image) return;
     const scene = this.dragging ? this.previewScene(this.dragging, false) : this.scene;
     const view = outputRegion(image, this.pinned ? scene.crop : null);
-    paint(this.canvas, image, scene, view, Math.min(1, 1600 / view.width, 1200 / view.height), !this.pinned, this.scratch);
+    const scale = Math.min(1, 1600 / view.width, 1200 / view.height);
+    paint(this.canvas, image, scene, view, scale, !this.pinned, this.scratch);
+    const drag = this.dragging;
+    const preview = drag?.tool === "pin" ? intersection(regionBetween(drag.from, drag.to), view) : null;
+    const context = preview ? this.canvas.getContext("2d") : null;
+    if (preview && context) {
+      context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
+      context.lineWidth = 2 / scale;
+      context.strokeStyle = "#ffd60a";
+      context.setLineDash([8 / scale, 5 / scale]);
+      context.strokeRect(preview.x, preview.y, preview.width, preview.height);
+      context.setLineDash([]);
+      context.resetTransform();
+    }
     this.changed();
   }
 
-  async pngBytes() {
+  /** Encodes the output, or one region of it, at source resolution. */
+  async pngBytes(region: Region | null = null) {
     const image = this.image;
     if (!image) throw new Error("Capture is no longer open");
     const output = document.createElement("canvas");
     try {
-      paint(output, image, this.scene, outputRegion(image, this.scene.crop), 1, false, this.scratch);
+      paint(output, image, this.scene, region ?? outputRegion(image, this.scene.crop), 1, false, this.scratch);
       return await new Promise<Uint8Array>((resolve, reject) => {
         output.toBlob(blob => {
           if (blob) void blob.arrayBuffer().then(bytes => resolve(new Uint8Array(bytes)), reject);

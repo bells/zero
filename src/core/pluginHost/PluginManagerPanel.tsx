@@ -35,6 +35,15 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
   const market = usePluginMarket(updates?.checks.market);
   const [localUpdate, setLocalUpdate] = useState<LocalUpdate | null>(null);
   const selections = new Map(market.selections.map(item => [item.pluginId, item]));
+  const preinstall = pluginHost.preinstall;
+  const restorable = preinstall?.tools.filter(tool => tool.restorable) ?? [];
+  const titles = new Map<string, string>([
+    ...market.catalog.map(tool => [tool.name, tool.displayName] as const),
+    ...pluginHost.records.map(record => [record.name, record.manifest.displayName ?? record.name] as const),
+  ]);
+  const toolTitle = (id: string) => titles.get(id) ?? id;
+  const installedNames = new Set(pluginHost.records.map(record => record.name));
+  const legacy = pluginHost.legacy.filter(tool => !installedNames.has(tool.name));
   const [localPackagePath, setLocalPackagePath] = useState("");
   const [validationReport, setValidationReport] = useState<PluginPackageValidationReport | null>(null);
   const [pendingInstall, setPendingInstall] = useState<PendingInstall | null>(null);
@@ -46,6 +55,8 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
   const diagnostics = [
     pluginHost.error,
     pluginHost.updates.error,
+    pluginHost.preinstallError,
+    preinstall?.error,
     market.error,
     validationReport?.valid === false ? validationSummary(validationReport) : null,
   ].filter((message): message is string => Boolean(message));
@@ -146,6 +157,22 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
   function declineInstall() {
     setPendingInstall(null);
     setStatus({ key: "extensions.status.cancelled", tone: "info" });
+  }
+
+  async function restorePreinstalled() {
+    setIsWorking(true);
+    setStatus(null);
+    try {
+      // Each tool commits on its own; a failure never hides the ones restored.
+      const result = await pluginHost.restorePreinstalled();
+      setStatus(result.failed.length === 0
+        ? { key: "extensions.status.preinstalledRestored", tone: "success" }
+        : { key: "extensions.status.preinstallPartial", detail: result.failed.map(item => `${item.pluginId}: ${item.reason}`).join("; "), tone: "error" });
+    } catch (error) {
+      setStatus({ key: "extensions.status.lifecycleFailed", detail: String(error), tone: "error" });
+    } finally {
+      setIsWorking(false);
+    }
   }
 
   async function runLifecycleAction(
@@ -259,7 +286,8 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
         title={t("extensions.installed.title")}
         description={t("extensions.installed.description")}
       >
-        {pluginHost.records.length > 0 ? pluginHost.records.map((record) => (
+        {pluginHost.records.length > 0 || legacy.length > 0 ? <>
+        {pluginHost.records.map((record) => (
           <div className="preferences-setting-row" key={record.name}>
             <div className="preferences-setting-copy">
               <strong>{record.manifest.displayName ?? record.name}</strong>
@@ -282,18 +310,40 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
               </button>
             </div>
           </div>
-        )) : <p className="preferences-empty-copy">{t("extensions.installed.empty")}</p>}
+        ))}
+        {legacy.map(tool => (
+          <div className="preferences-setting-row" key={`legacy:${tool.name}`}>
+            <div className="preferences-setting-copy">
+              <strong>{toolTitle(tool.name)}</strong>
+              <small>{t(tool.enabled ? "extensions.installed.legacyEnabled" : "extensions.installed.legacyDisabled")}</small>
+            </div>
+          </div>
+        ))}
+        </> : <p className="preferences-empty-copy">{t("extensions.installed.empty")}</p>}
       </ExtensionSection>
 
       <ExtensionSection
         id={preferencesSettingFocusTargetId("extensions.restore")}
-        title={t("extensions.restore.title")}
-        description={t(hasBundledTools ? "extensions.restore.description" : "extensions.restore.unavailable")}
+        title={t(preinstall ? "extensions.restore.preinstallTitle" : "extensions.restore.title")}
+        description={t(preinstall ? "extensions.restore.preinstallDescription" : hasBundledTools ? "extensions.restore.description" : "extensions.restore.unavailable")}
       >
+        {preinstall?.tools.map(tool => (
+          <div className="preferences-setting-row" key={tool.pluginId}>
+            <div className="preferences-setting-copy">
+              <strong>{toolTitle(tool.pluginId)}</strong>
+              <small>{tool.version} · {t(`extensions.preinstall.state.${tool.state}` as TranslationKey)}</small>
+              {tool.reason ? <small className="preferences-inline-error">{tool.reason}</small> : null}
+            </div>
+          </div>
+        ))}
         <div className="preferences-section-actions">
-          <button type="button" className="secondary-action" disabled={isWorking || !hasBundledTools} onClick={() => void runLifecycleAction(pluginHost.restoreBundledPlugins, "extensions.status.restored")}>
-            {t("extensions.restore.action")}
-          </button>
+          {preinstall
+            ? <button type="button" className="secondary-action" disabled={isWorking || restorable.length === 0} onClick={() => void restorePreinstalled()}>
+              {t(restorable.length === 0 ? "extensions.restore.preinstallNothing" : "extensions.restore.preinstallAction")}
+            </button>
+            : <button type="button" className="secondary-action" disabled={isWorking || !hasBundledTools} onClick={() => void runLifecycleAction(pluginHost.restoreBundledPlugins, "extensions.status.restored")}>
+              {t("extensions.restore.action")}
+            </button>}
         </div>
       </ExtensionSection>
 

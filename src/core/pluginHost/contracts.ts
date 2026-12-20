@@ -26,7 +26,7 @@ export type PluginPermission = (typeof SUPPORTED_PLUGIN_PERMISSIONS)[number];
 
 export type PluginRuntime = "webview" | "script" | "binary";
 
-export type PluginSource = "bundled" | "market" | "local" | "development";
+export type PluginSource = "bundled" | "market" | "local" | "development" | "preinstalled";
 
 export type PluginHealth =
   | "ready"
@@ -243,6 +243,39 @@ export interface PluginRecord {
 export interface PluginLifecycleResult {
   plugin?: PluginRecord;
   message: string;
+}
+
+export type PreinstallToolState = "installed" | "uninstalled" | "offered" | "failed";
+
+export interface PreinstallToolStatus {
+  pluginId: string;
+  version: string;
+  state: PreinstallToolState;
+  reason?: string;
+  /** Absent, so an explicit restore may install it from the shipped package. */
+  restorable: boolean;
+}
+
+/** `null` from the host when this build ships no preinstalled tools. */
+export interface PreinstallStatus {
+  tools: PreinstallToolStatus[];
+  error?: string;
+}
+
+export interface PreinstallFailure {
+  pluginId: string;
+  reason: string;
+}
+
+export interface PreinstallRestoreResult {
+  installed: PluginRecord[];
+  failed: PreinstallFailure[];
+}
+
+/** A static tool record left by an older build. It needs a package before it can run. */
+export interface LegacyToolIntent {
+  name: string;
+  enabled: boolean;
 }
 
 export interface PluginHostApiError {

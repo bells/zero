@@ -9,6 +9,8 @@ import type {
   PluginMarketSnapshot,
   PluginPackageValidationReport,
   PluginRecord,
+  PreinstallRestoreResult,
+  PreinstallStatus,
   SetPluginEnabledInput,
   ValidatePluginPackageInput,
 } from "./contracts";
@@ -27,6 +29,8 @@ export const PLUGIN_HOST_COMMANDS = {
   uninstallPlugin: "uninstall_plugin",
   setPluginEnabled: "set_plugin_enabled",
   restoreBundledPlugins: "restore_bundled_plugins",
+  preinstallStatus: "get_preinstall_status",
+  restorePreinstalled: "restore_preinstalled_plugins",
 } as const;
 
 export type PluginHostCommand =
@@ -110,6 +114,18 @@ export function createPluginHostService(invokeCommand: PluginHostInvokeBridge) {
     restoreBundledPlugins(): Promise<PluginRecord[]> {
       return invokeCommand<PluginRecord[]>(
         PLUGIN_HOST_COMMANDS.restoreBundledPlugins,
+      );
+    },
+
+    preinstallStatus(): Promise<PreinstallStatus | null> {
+      return invokeCommand<PreinstallStatus | null>(
+        PLUGIN_HOST_COMMANDS.preinstallStatus,
+      );
+    },
+
+    restorePreinstalled(): Promise<PreinstallRestoreResult> {
+      return invokeCommand<PreinstallRestoreResult>(
+        PLUGIN_HOST_COMMANDS.restorePreinstalled,
       );
     },
   };

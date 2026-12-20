@@ -55,6 +55,9 @@ pub enum PluginSource {
     Market,
     Local,
     Development,
+    /// Package shipped inside the installer. Provenance only: it grants nothing
+    /// beyond what the same bytes receive from a market or local installation.
+    Preinstalled,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -335,6 +338,15 @@ pub struct PluginRecord {
     pub installed_path: Option<String>,
     pub approved_permissions: Vec<PluginPermission>,
     pub package_sha256: Option<String>,
+}
+
+/// A static tool record left by an older build that no longer compiles that
+/// tool and holds no verified package for it. Nothing may activate it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LegacyToolIntent {
+    pub name: String,
+    pub enabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

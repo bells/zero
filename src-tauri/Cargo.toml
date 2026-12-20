@@ -47,7 +47,7 @@ required-features = ["bundled-tools", "file-tool"]
 
 [features]
 default = ["bundled-tools", "file-tool"]
-screen-capture = ["dep:xcap"]
+screen-capture = ["dep:xcap", "dep:objc2-vision"]
 bundled-tools = ["dep:chrono", "dep:notify", "screen-capture", "dep:objc2-vision", "dep:paddle-ocr-rs", "dep:ort"]
 file-tool = ["file-engine"]
 file-engine = ["dep:quick-xml", "dep:objc2-web-kit", "dep:objc2-vision"]

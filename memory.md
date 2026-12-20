@@ -1,5 +1,13 @@
 # Zero Memory
 
+## 2026-12-14 源码增量（12-20 复核）
+
+- P3 第 5 节的机制层入源码：standard 预装种子、显式恢复、旧静态记录迁移与故障恢复。入口 `src-tauri/src/plugins/preinstall.rs`，前端 `src/core/pluginHost/` 的恢复区，组装命令 `pnpm package:preinstall`；记录见 [预装种子记录](openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)。任务 5.2–5.4 已勾选，5.1 与 5.5 开放。
+- 种子判定：全新数据目录直接装入并启用；已有包记录保留；旧静态记录沿用启用意图；卸载过的不回种；注册表早已存在但缺席的只提供显式恢复。来源 `preinstalled` 只表示出处。首次写入前留下 `registry.backup.json`，因为 `v0.1.0` 宿主不认识这个来源值。
+- Snap 独立包的钉图与 OCR 已进入源码（2026-12-20）：`capture_runtime.rs` 的 `pin` 导出动作、宿主自有的 `plugin-pin-*` 置顶窗口和按视图的 OCR 作业，`screen.capture` 能力 1.1.0；`screen-capture` 特性带入 macOS Vision。`examples/snap_package_smoke.rs` 是真实进程冒烟；维护者真机手势、屏幕录制授权和 Windows 仍未验收，记录见 [钉图与 OCR 记录](openspec/changes/enable-core-market-tools/evidence/snap-pin-ocr-2026-12-20.md)。
+- 种子只在不含 `bundled-tools` 的构建运行。正式 standard 仍是静态模块，`package:desktop` 不打包预装目录；没有发布者密钥、公开 Web runtime 未开放之前不要切换 5.5。开发验证用 debug 的 `ZERO_PREINSTALL_DIR` 加 `example.*` 预览包。
+- OpenSpec 为 48 个活跃变更、1458 项任务、238 项未勾选。
+
 ## 2026-12-13 源码增量
 
 - 桌面主线是官方插件计划，决策与顺序见 [ADR 0003](docs/adr/0003-host-upgrades-and-preinstalled-plugins.md)：P1 独立版本化与 P2 更新生命周期已落入源码，P3 五工具迁移为独立包进行中，P4 宿主自升级与 P5 签名、发行、真机验收未开始。
@@ -16,7 +24,7 @@
 - 维护者确认 Spring L-n 首版限定 n=1–27，避免 7.0.10 参考实现的大偏移非递增行为。SQL 实库、Safari/iPhone 与自动化状态分别见 [实施记录](openspec/changes/add-web-everyday-tools/evidence/implementation.md)。macOS 27.2 / Safari 27.2 已完成八工具原生代表性验收，真实 iPhone 仍待完成。下方旧数量保留历史日期。
 
 
-更新：**2026-12-13**，源码核对基线 `1fda9e7`。这里保留当前工作地图与稳定决策，不堆叠旧测试数字或提交状态。完整来源、任务数量和历史验收链接见 [项目全景](docs/project-overview.md)；协作要求见 [AGENTS.md](AGENTS.md)。
+更新：**2026-12-20**，源码核对基线 `8c51ac5`。这里保留当前工作地图与稳定决策，不堆叠旧测试数字或提交状态。完整来源、任务数量和历史验收链接见 [项目全景](docs/project-overview.md)；协作要求见 [AGENTS.md](AGENTS.md)。
 
 ## 产品方向
 
@@ -78,6 +86,7 @@
 - 桌面版本 0.1.0，pnpm 10.33.0；统一 Node 24+（website/feedback 必需），桌面亦兼容 Node 22.13+ 的 22.x。版本/候选/任务数量每次发布前再核对。
 - 根 `pnpm test` 编译 fixture 后递归运行；准备会替换 `/private/tmp/zero-tests`。不要并发准备根/官网 fixture 或写入共享 File 引擎资产。
 - 根、website、feedback 分别验证，命令见 AGENTS；官网 check/test/build/test:seo/test:browser 串行。bundle 检查使用 `--output /tmp/zero-build-graph.json` 避免覆写历史证据。
+- 改 `src-tauri/src/plugins/` 后另跑 core 形态：默认特性带 `bundled-tools`，不会编译 `#[cfg(not(feature = "bundled-tools"))]` 的代码。用 `CARGO_TARGET_DIR=<临时目录> cargo test --manifest-path src-tauri/Cargo.toml --locked --no-default-features --features screen-capture --lib <模块>`，并与默认特性分开统计；该形态下 `plugin_registry` 等集成测试因 required-features 不可用。
 - CI 桌面 macOS/Windows，完整前端测试仅 macOS；网站 CI 在 Ubuntu 跑 Chromium。`release.yml` 已是 Package Zero/profile 打包，不再沿用旧 ZTool 发布流程描述。
 - 2026-12-13：48 个活跃 OpenSpec 变更、1458 项任务中 241 项未勾选，主 specs 仍两项。校验通过不表示任务完成；保持设备门禁，未经请求不同步/归档。
 - 本次只核对源码与文档并运行文档/规范检查，未重跑完整功能回归。旧测试数量、包体/RSS 与远程发布状态应查具体 evidence/实时来源，不写成无日期的当前结论。

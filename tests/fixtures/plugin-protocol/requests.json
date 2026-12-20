@@ -898,5 +898,228 @@
       }
     },
     "valid": true
+  },
+  {
+    "name": "capture-prepare-pin",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.prepareCaptureExport",
+      "payload": {
+        "captureId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "action": "pin"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "capture-prepare-unknown-action",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.prepareCaptureExport",
+      "payload": {
+        "captureId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "action": "export"
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "capture-ocr-capability",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.ocrCapability",
+      "payload": {}
+    },
+    "valid": true
+  },
+  {
+    "name": "capture-ocr-capability-platform-argument",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.ocrCapability",
+      "payload": {
+        "languages": [
+          "en-US"
+        ]
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "capture-ocr-start",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.startCaptureOcr",
+      "payload": {
+        "captureId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 10.5,
+          "height": 20
+        }
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "capture-ocr-start-image-bytes",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.startCaptureOcr",
+      "payload": {
+        "captureId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 10,
+          "height": 20
+        },
+        "png": "AAAA"
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "capture-ocr-start-missing-region-edge",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.startCaptureOcr",
+      "payload": {
+        "captureId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 10
+        }
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "capture-ocr-start-bad-capture-id",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.startCaptureOcr",
+      "payload": {
+        "captureId": "capture",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 10,
+          "height": 20
+        }
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "capture-ocr-status",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.captureOcrStatus",
+      "payload": {
+        "jobId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "capture-ocr-status-text-request",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.captureOcrStatus",
+      "payload": {
+        "jobId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "text": "anything"
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "capture-ocr-cancel",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.cancelCaptureOcr",
+      "payload": {
+        "jobId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "capture-ocr-clear",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.clearCaptureOcr",
+      "payload": {
+        "jobId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "capture-ocr-copy-text",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.copyCaptureText",
+      "payload": {
+        "text": "recognized"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "capture-ocr-copy-path",
+    "request": {
+      "protocolVersion": "1.0.0",
+      "requestId": "request-1",
+      "sessionId": "session-1",
+      "generation": 1,
+      "method": "screen.copyCaptureText",
+      "payload": {
+        "path": "/tmp/ocr.txt"
+      }
+    },
+    "valid": false
   }
 ]

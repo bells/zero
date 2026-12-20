@@ -572,3 +572,18 @@ fn corrupt_preferences_start_paused_and_valid_settings_survive_restart() {
     assert!(repaired.paused);
     assert!(repaired.retry_at.is_some());
 }
+
+#[test]
+fn an_active_record_or_rollback_copy_keeps_its_extracted_version() {
+    let h = home();
+    let mut r = h.installed(true);
+    let current = r.current(ID).unwrap().clone();
+    let extracted = PathBuf::from(current.installed_path.as_deref().unwrap());
+    assert!(!r.version_root_unreferenced(ID, &extracted));
+    // Only the rollback copy refers to it.
+    r.updates.previous.insert(ID.into(), current);
+    r.records.retain(|record| record.name != ID);
+    assert!(!r.version_root_unreferenced(ID, &extracted));
+    r.updates.previous.clear();
+    assert!(r.version_root_unreferenced(ID, &extracted));
+}

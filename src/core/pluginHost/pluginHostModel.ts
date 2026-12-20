@@ -22,6 +22,7 @@ export interface PluginHostSummary {
   market: number;
   local: number;
   development: number;
+  preinstalled: number;
   enabled: number;
   disabled: number;
   failed: number;
@@ -107,6 +108,7 @@ export function summarizePluginRecords(
       market: summary.market + countSource(record, "market"),
       local: summary.local + countSource(record, "local"),
       development: summary.development + countSource(record, "development"),
+      preinstalled: summary.preinstalled + countSource(record, "preinstalled"),
       enabled: summary.enabled + (record.enabled ? 1 : 0),
       disabled: summary.disabled + (!record.enabled ? 1 : 0),
       failed: summary.failed + (record.health === "error" ? 1 : 0),
@@ -119,6 +121,7 @@ export function summarizePluginRecords(
       market: 0,
       local: 0,
       development: 0,
+      preinstalled: 0,
       enabled: 0,
       disabled: 0,
       failed: 0,

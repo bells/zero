@@ -18,7 +18,11 @@ pub fn manage_states(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<taur
         .manage(crate::services::quick_launcher::QuickLauncherState::default());
     #[cfg(feature = "file-tool")]
     let builder = builder.manage(crate::services::file::FileConversionState::default());
-    #[cfg(any(feature = "bundled-tools", feature = "file-engine"))]
+    #[cfg(any(
+        feature = "bundled-tools",
+        feature = "file-engine",
+        all(target_os = "macos", feature = "screen-capture")
+    ))]
     let builder = builder.manage(crate::services::ocr::OcrState::default());
     #[cfg(feature = "bundled-tools")]
     let builder = builder

@@ -211,6 +211,9 @@ fn attempt(app: &tauri::AppHandle, p: &Pending) -> Result<Option<Outcome>, Strin
             .lock()
             .map_err(|_| "session.lock")?
             .revoke(id);
+        // Pinned images and recognition jobs belong to the generation being replaced.
+        #[cfg(all(target_os = "macos", feature = "screen-capture"))]
+        crate::plugins::capture_runtime::revoke_plugin(app, id);
         let r = state.with_registry(|reg| reg.begin_switch(p, prepared, migration))?;
         complete(app, &r, false, scheduler).map(Some)
     })

@@ -401,6 +401,7 @@ fn catalog_offset<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u
 pub enum CaptureExportAction {
     Copy,
     Save,
+    Pin,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -428,6 +429,28 @@ pub struct ScreenCommitCaptureExportInput {
     #[serde(deserialize_with = "opaque_token")]
     pub lease_id: String,
 }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScreenRegion {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScreenStartCaptureOcrInput {
+    #[serde(deserialize_with = "opaque_token")]
+    pub capture_id: String,
+    pub region: ScreenRegion,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScreenCaptureOcrInput {
+    #[serde(deserialize_with = "opaque_token")]
+    pub job_id: String,
+}
+dto!(ScreenCopyCaptureTextInput { text: String });
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -474,6 +497,18 @@ pub enum PluginMethod {
     ScreenPrepareCaptureExport(ScreenPrepareCaptureExportInput),
     #[serde(rename = "screen.commitCaptureExport")]
     ScreenCommitCaptureExport(ScreenCommitCaptureExportInput),
+    #[serde(rename = "screen.ocrCapability")]
+    ScreenOcrCapability(PowerStatusInput),
+    #[serde(rename = "screen.startCaptureOcr")]
+    ScreenStartCaptureOcr(ScreenStartCaptureOcrInput),
+    #[serde(rename = "screen.captureOcrStatus")]
+    ScreenCaptureOcrStatus(ScreenCaptureOcrInput),
+    #[serde(rename = "screen.cancelCaptureOcr")]
+    ScreenCancelCaptureOcr(ScreenCaptureOcrInput),
+    #[serde(rename = "screen.clearCaptureOcr")]
+    ScreenClearCaptureOcr(ScreenCaptureOcrInput),
+    #[serde(rename = "screen.copyCaptureText")]
+    ScreenCopyCaptureText(ScreenCopyCaptureTextInput),
     #[serde(rename = "documents.chooseInput")]
     DocumentChoose(PowerStatusInput),
     #[serde(rename = "documents.start")]
@@ -566,6 +601,12 @@ impl PluginMethod {
                 | Self::ScreenSetCapturePinned(_)
                 | Self::ScreenPrepareCaptureExport(_)
                 | Self::ScreenCommitCaptureExport(_)
+                | Self::ScreenOcrCapability(_)
+                | Self::ScreenStartCaptureOcr(_)
+                | Self::ScreenCaptureOcrStatus(_)
+                | Self::ScreenCancelCaptureOcr(_)
+                | Self::ScreenClearCaptureOcr(_)
+                | Self::ScreenCopyCaptureText(_)
                 | Self::DocumentChoose(_)
                 | Self::DocumentStart(_)
                 | Self::DocumentStatus(_)
@@ -584,7 +625,13 @@ impl PluginMethod {
             | Self::ScreenReleaseCapture(_)
             | Self::ScreenSetCapturePinned(_)
             | Self::ScreenPrepareCaptureExport(_)
-            | Self::ScreenCommitCaptureExport(_) => "screen.capture",
+            | Self::ScreenCommitCaptureExport(_)
+            | Self::ScreenOcrCapability(_)
+            | Self::ScreenStartCaptureOcr(_)
+            | Self::ScreenCaptureOcrStatus(_)
+            | Self::ScreenCancelCaptureOcr(_)
+            | Self::ScreenClearCaptureOcr(_)
+            | Self::ScreenCopyCaptureText(_) => "screen.capture",
             Self::DocumentChoose(_)
             | Self::DocumentStart(_)
             | Self::DocumentStatus(_)
@@ -1109,5 +1156,9 @@ pub fn valid_origin(value: &str) -> bool {
         && !value.contains('*')
 }
 
-dto!(PluginRegistrySnapshot { revision: u64, records: Vec<super::contracts::PluginRecord> });
+dto!(PluginRegistrySnapshot {
+    revision: u64,
+    records: Vec<super::contracts::PluginRecord>,
+    legacy: Vec<super::contracts::LegacyToolIntent>,
+});
 dto!(PluginRegistryChanged { revision: u64, plugin_ids: Vec<String>, reason: String });

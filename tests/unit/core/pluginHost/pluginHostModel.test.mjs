@@ -116,6 +116,7 @@ test("summarizes plugin records for about and diagnostics surfaces", () => {
     market: 1,
     local: 1,
     development: 0,
+    preinstalled: 0,
     enabled: 3,
     disabled: 1,
     failed: 1,

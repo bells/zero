@@ -1,5 +1,19 @@
 # Zero 项目全景与维护地图
 
+## 当前源码增量（2026-12-20）
+
+Snap 独立包的钉图与文字识别进入源码，任务 4.5 的 macOS 部分有了真实进程证据，详见[钉图与 OCR 记录](../openspec/changes/enable-core-market-tools/evidence/snap-pin-ocr-2026-12-20.md)。钉图是导出动作 `pin`：复用单次租约与原始 PNG 上传，宿主在自己的无边框置顶窗口 `plugin-pin-*` 中显示，窗口只能读取自己的像素，拖拽与关闭是仅有的两个放行命令。文字识别是宿主作业：从保留的原图裁剪后交给 Vision，每个视图一个作业，包用普通请求轮询；`screen.capture` 能力升为 1.1.0。core 的 `screen-capture` 特性因此带入 macOS Vision。Windows 没有包的识别提供方，包在 Windows 仍只调用系统截图入口。
+
+源码入口：`src-tauri/src/plugins/capture_runtime.rs`（钉图、OCR、会话绑定路由）、`plugins/pin/`（钉图窗口页面）、`capabilities/pinned-image.json`、`examples/snap_package_smoke.rs`（真实进程冒烟）、`src/sdk/`、`src/plugins/screenshot/package/`。未验收：维护者本人从真实截屏到钉图/识别的手势、屏幕录制授权流程、Windows 设备与系统截图流程。
+
+## 当前源码增量（2026-12-14，12-20 复核）
+
+P3 第 5 节的机制层进入源码：standard 预装种子、显式恢复意图、旧静态记录迁移与故障恢复，任务 5.2–5.4 已勾选，详见[预装种子记录](../openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)。宿主读取安装器随附的包目录，对每个包重做摘要、发布者、兼容性与解压检查，再以来源 `preinstalled` 走与市场安装相同的事务。全新数据目录直接装入并启用；已有包记录保留；旧静态记录沿用启用意图迁移；用户卸载过的工具不再装回；注册表早已存在但缺席的只提供显式恢复。首次写入预装记录前留下 `registry.backup.json`，供不认识 `preinstalled` 来源值的 `v0.1.0` 宿主降级时还原。
+
+源码入口：`src-tauri/src/plugins/preinstall.rs`、`registry.rs`（schema 7）、`commands/plugins.rs` 的 `get_preinstall_status` 与 `restore_preinstalled_plugins`，前端 `src/core/pluginHost/{contracts,usePluginHost,PluginManagerPanel}`，组装命令 `pnpm package:preinstall`（`scripts/plugin-packages/preinstall.mjs`）。
+
+边界未变：正式 standard 仍走静态工具模块，`package:desktop` 不读取也不打包预装目录；没有发布者密钥，官方签名包无法产出；公开 Web runtime 仍关闭。种子只在不含 `bundled-tools` 的构建里运行，开发验证使用 debug 环境变量 `ZERO_PREINSTALL_DIR` 与 `example.*` 预览包。扩展管理页的恢复区、待安装列表和关于页计数没有在真实桌面流程中查看，Windows 与安装器资源目录分支未验收。2026-12-20 复核：`pnpm test` 830 通过，`cargo test --locked` 721 通过 / 0 失败 / 3 忽略，full 构建与体积图检查通过。
+
 ## 当前源码增量（2026-12-13）
 
 桌面主线转为官方插件计划。术语见 [CONTEXT.md](../CONTEXT.md)，决策与实施顺序见 [ADR 0001](adr/0001-independent-plugin-updates.md)、[ADR 0002](adr/0002-plugin-release-history.md)、[ADR 0003](adr/0003-host-upgrades-and-preinstalled-plugins.md)。宿主与五个工具同从 `0.1.0` 起步，此后各自遵循 SemVer。
@@ -8,13 +22,13 @@
 | --- | --- | --- | --- | --- |
 | P1 | 独立版本、最高兼容版本选择、发行 CLI | `enable-independent-plugin-versioning` | 8 / 8 | 完成，有隔离演练记录 |
 | P2 | 检查提醒、权限审批、更新事务、回滚、紧急禁用 | `enable-plugin-update-lifecycle` | 11 / 12 | 源码完成；3.3 正式安装包真机验收未做 |
-| P3 | 五工具迁移为独立包，standard 预装 | `enable-core-market-tools` | 6 / 38 | 进行中，见下 |
+| P3 | 五工具迁移为独立包，standard 预装 | `enable-core-market-tools` | 9 / 38 | 进行中，见上 |
 | P4 | 宿主自升级与升级前兼容报告 | `enable-zero-host-updates` | 0 / 7 | 未开始，未引入 Tauri updater |
 | P5 | 签名、发行、macOS/Windows 真机 | 分散在上述变更的发行与设备任务 | — | 未开始 |
 
 源码入口：版本选择与历史索引在 `src-tauri/src/plugins/market/{history,selection}.rs`，更新事务在 `src-tauri/src/plugins/updates/`，前端为 `src/core/pluginHost/{pluginUpdates.ts,usePluginUpdates.ts,PluginUpdatePanel.tsx}`，单工具发行 CLI 为 `pnpm plugin`（`scripts/plugin-packages/`）。官网 `/plugins/`、`/en/plugins/` 与桌面共用 `market.json` 目录。
 
-P3 的账面低估了实际进度：五个工具都有可构建的 `src/plugins/<tool>/package/`，以 `example.*` 开发身份装入隔离的 macOS Debug Core 后基本功能可用，维护者在 2026-11-20 确认过（[QA 记录](../openspec/changes/enable-core-market-tools/evidence/snap-file-qa-2026-11-20.md)）。独立包是经 `src/sdk` 调用宿主能力的瘦身实现，不是内置模块的移植（Snap 内置模块约 6.6k 行，独立包约 0.6k 行）。尚未完成：standard 仍走静态模块，未改为预装包；Snap 的钉图与 OCR 未迁移；旧 registry/偏好迁移、预装种子、卸载不回种未做；Windows 未验证。
+P3 的账面低估了实际进度：五个工具都有可构建的 `src/plugins/<tool>/package/`，以 `example.*` 开发身份装入隔离的 macOS Debug Core 后基本功能可用，维护者在 2026-11-20 确认过（[QA 记录](../openspec/changes/enable-core-market-tools/evidence/snap-file-qa-2026-11-20.md)）。独立包是经 `src/sdk` 调用宿主能力的瘦身实现，不是内置模块的移植（Snap 内置模块约 6.6k 行，独立包约 1.0k 行）。尚未完成：standard 仍走静态模块，未改为预装包；Snap 独立包的钉图与 OCR 已进入源码但未做维护者真机验收；Windows 未验证。预装种子、卸载不回种与旧记录迁移的机制于 2026-12-14 进入源码，见上。
 
 发行与信任链保持关闭：GitHub 没有 Release（本地有 `v0.1.0` tag）；`market.json` 的 `plugins` 为空；`src-tauri/plugin-publishers.json` 发布者列表为空；`PUBLIC_WEB_RUNTIME_ENABLED = false`。任务账面不是发行状态。
 
@@ -95,14 +109,15 @@ full 源码配置含五工具，standard 含 Snap/Awake/Paper/Launch，core 无�
 | `main` | 920 × 660（最小 760 × 520）工具/设置；`show_preferences_window` 转向主窗口设置视图，返回保留已访问工具上下文 |
 | `about` | 默认 500 × 560（最小 420 × 360，可调整大小）独立关于与诊断入口 |
 | `launcher` / `paper` | Launch 浮窗 / Paper 专用窗口 |
-| `capture` / `pin-*` | macOS 截图编辑 / 钉图 |
+| `capture` / `pin-*` | macOS 截图编辑 / 钉图（内置模块） |
+| `plugin-pin-*` | 已安装包的钉图窗口：宿主页面，窄 capability `pinned-image`，不经过 `main.tsx` 路由 |
 | `zero-file-engine` | 隐藏转换引擎，仅使用独立 `capabilities/file-engine.json` |
 
 Snap/Awake 快捷动作使用原生菜单；`snap-menu` WebView 已移除，设置也没有独立窗口。`src/appShell/appSurface.ts` 负责普通路由；未知 label 回退 tray，File label 在 `main.tsx` 单独处理。窗口改动必须同时检查路由、capability、调用者、焦点和清理；不得将 File 引擎加入默认 capability。
 
 | 插件 | 源码位置 | 当前实现与限制 |
 | --- | --- | --- |
-| Snap `zero.snap` | `src/plugins/screenshot/`、`services/screenshot.rs`、`services/screenshot/` | macOS 窗口候选、选区平移/尺寸/圆角、六工具属性、对象编辑、撤销重做、复制/保存/钉图、Vision OCR；Windows 普通截图仍为系统启动器，新增专用离线 OCR 选区源码；Windows 设备/安装包验收待完成；Linux 不支持截图 |
+| Snap `zero.snap` | `src/plugins/screenshot/`、`services/screenshot.rs`、`services/screenshot/`；独立包 provider `src-tauri/src/plugins/capture_runtime.rs` | macOS 窗口候选、选区平移/尺寸/圆角、六工具属性、对象编辑、撤销重做、复制/保存/钉图、Vision OCR；Windows 普通截图仍为系统启动器，新增专用离线 OCR 选区源码；Windows 设备/安装包验收待完成；Linux 不支持截图 |
 | Awake `zero.awake` | `src/plugins/caffeine/`、`services/caffeine.rs` | 时长、状态与原生动作；macOS `caffeinate -d -i`、Windows `SetThreadExecutionState`，其他平台不支持 |
 | Paper `zero.paper` | `src/plugins/bingWallpaper/`、`services/bing_wallpaper/` | 最多 10 条 Bing 壁纸缓存、旧快照优先、下载与应用；Linux 应用取决于可用桌面后端，未形成完整设备支持声明 |
 | Launch `zero.launch` | `src/plugins/quickLauncher/`、`services/quick_launcher/` | 中英文/拼音模糊搜索、应用启动/聚焦、系统设置；索引 macOS 应用包与 Windows 开始菜单；Linux/mobile 不支持 |
@@ -192,7 +207,7 @@ Snap 默认 macOS `Option+A` / Windows `Alt+A`，截图 OCR 默认未绑定，�
 
 ## OpenSpec 当前快照
 
-2026-12-13 按 `openspec/changes/*/tasks.md` 文本统计：**48 个活跃变更，1458 项任务，其中 241 项未勾选**；主规范仍为 `main-window-shell`、`caffeine-duration` 两项。数量是任务账本，不是产品完成度或缺陷数。已实现能力大量保留在未归档 delta 中；本轮不更改任务勾选、同步或归档。
+2026-12-20 按 `openspec/changes/*/tasks.md` 文本统计：**48 个活跃变更，1458 项任务，其中 238 项未勾选**；主规范仍为 `main-window-shell`、`caffeine-duration` 两项。数量是任务账本，不是产品完成度或缺陷数。已实现能力大量保留在未归档 delta 中；2026-12-14 按[预装种子记录](../openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)勾选了该变更的 5.2–5.4，未同步或归档。
 
 | 变更 | 已勾选 / 总任务 |
 | --- | --- |
@@ -210,7 +225,7 @@ Snap 默认 macOS `Option+A` / Windows `Alt+A`，截图 OCR 默认未绑定，�
 | [bundle-zero-file-offline-engines](../openspec/changes/bundle-zero-file-offline-engines/tasks.md) | 49 / 56 |
 | [compact-and-collapse-status-bar-items](../openspec/changes/compact-and-collapse-status-bar-items/tasks.md) | 28 / 29 |
 | [design-zero-icon-system](../openspec/changes/design-zero-icon-system/tasks.md) | 25 / 26 |
-| [enable-core-market-tools](../openspec/changes/enable-core-market-tools/tasks.md) | 6 / 38 |
+| [enable-core-market-tools](../openspec/changes/enable-core-market-tools/tasks.md) | 9 / 38 |
 | [enable-independent-plugin-versioning](../openspec/changes/enable-independent-plugin-versioning/tasks.md) | 8 / 8 |
 | [enable-plugin-update-lifecycle](../openspec/changes/enable-plugin-update-lifecycle/tasks.md) | 11 / 12 |
 | [enable-zero-host-updates](../openspec/changes/enable-zero-host-updates/tasks.md) | 0 / 7 |

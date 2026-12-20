@@ -76,6 +76,25 @@ Updated Snap declares `screen.capture@^1.0.0` and requests the `screen.capture` 
 
 `screen.setCapturePinned({captureId, pinned})` controls the current Snap view's always-on-top state. `screen.releaseCapture({captureId})`, view closure, expiry, or revoke releases the source image. On Windows, the package invokes `screen.openSystemCapture({})` using the declared capability. The original `screen.system-capture` declaration remains recognized on Windows.
 
+### Pinned images (macOS, capability 1.1)
+
+`screen.prepareCaptureExport({captureId, action: "pin"})` issues the same single-use lease for a pinned image. The uploaded PNG is validated like a copy or save, then shown in its own frameless always-on-top window that the host owns: a drag region, a close control and nothing else. The result is `{cancelled: false}`. A pinned image outlives the view that created it and cannot be inspected, listed or closed through the Bridge; closing its window, disabling, updating or uninstalling the package releases it. The host allows sixteen pinned images and 128 MiB of retained pixels in total; beyond that the upload fails with `screen.pinLimit`. A window larger than the display is scaled to fit.
+
+### Text recognition (macOS, capability 1.1)
+
+| Bridge method | Input | Result value |
+| --- | --- | --- |
+| `screen.ocrCapability` | `{}` | `{available, languages, reason}` |
+| `screen.startCaptureOcr` | `{captureId, region: {x, y, width, height}}` | `{jobId}` |
+| `screen.captureOcrStatus` | `{jobId}` | `CaptureOcrJob` or `null` |
+| `screen.cancelCaptureOcr` | `{jobId}` | `null` |
+| `screen.clearCaptureOcr` | `{jobId}` | `null` |
+| `screen.copyCaptureText` | `{text}` | `null` |
+
+Call `screen.ocrCapability` once per view. It reports `available: false` with a `reason` where no native recognizer is compiled, including Windows; hide recognition controls there. The region uses source-image coordinates inside the retained capture. The host crops the original pixels, so annotations never reach the recognizer, and starts one job per view. Recognition has a 30-second native deadline and returns through `CaptureOcrJob`: `{jobId, revision, status, result, error, expiresAtMs}` with status `recognizing`, `completed`, `failed` or `cancelled`. Each method keeps the ordinary ten-second request deadline, so poll `screen.captureOcrStatus` while the job is recognizing; there is no host-to-package event. `result` is `{width, height, lines: [{text, bounds, confidence}], warnings}`. A job expires after ten minutes, a new job replaces the previous one, and a replaced, cancelled or cleared job never publishes late text. A result larger than 512 KiB fails with `resourceLimit`. Starting another job, cancelling and clearing all return `null` or a new handle, never another view's text.
+
+`screen.copyCaptureText({text})` places up to 64 KiB of text on the clipboard under the same `screen.capture` grant; use it for the explicit Copy action on edited recognition results. Recognized text is never written to diagnostics.
+
 ## Installed File development capability
 
 `documents.convert@^1.0.0` and its corresponding `documents.convert` grant are available in the isolated macOS debug host with the File engine feature and its development asset setting. `documents.chooseInput({})` opens a native file picker and returns a nullable `DocumentInput` with an opaque ID, filename, direction, and size. `documents.start({id})` opens a destination picker and returns a nullable `DocumentJob`. The package reads it with `documents.status({id})`, cancels with `documents.cancel({id})`, and reveals a completed file with `documents.reveal({id})`. Pickers have a two-minute request deadline. The host owns source authorization, staging, the existing hidden engine lease, output validation and publication. Jobs belong to their originating view and receive cancellation on close or disable. The QA engine is bundled with the debug host. The independently distributed engine continues to use the signed engine release policy.

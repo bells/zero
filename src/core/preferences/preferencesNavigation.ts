@@ -61,7 +61,7 @@ const STATIC_PREFERENCES_SETTING_DEFINITIONS = [
   setting("extensions.market", "extensions", "extensions.market.title", "extensions.market.description"),
   setting("extensions.local", "extensions", "extensions.local.title", "extensions.local.description"),
   setting("extensions.installed", "extensions", "extensions.installed.title", "extensions.installed.description"),
-  setting("extensions.restore", "extensions", "extensions.restore.title", "extensions.restore.description"),
+  setting("extensions.restore", "extensions", "extensions.restore.navTitle", "extensions.restore.navDescription"),
   setting("extensions.diagnostics", "extensions", "extensions.diagnostics.title", "extensions.diagnostics.description"),
 ] as const;
 

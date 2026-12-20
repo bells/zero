@@ -31,7 +31,8 @@
     "test:icons": "node --test tests/integration/sourceContracts/iconSystem.test.mjs",
     "package:desktop": "node scripts/package-desktop.mjs",
     "plugin": "node scripts/plugin-packages/plugin.mjs",
-    "package:plugins": "node scripts/plugin-packages/tools.mjs build"
+    "package:plugins": "node scripts/plugin-packages/tools.mjs build",
+    "package:preinstall": "node scripts/plugin-packages/preinstall.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

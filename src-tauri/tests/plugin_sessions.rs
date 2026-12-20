@@ -531,3 +531,71 @@ fn document_dialogs_and_capture_uploads_keep_live_grants_and_bounded_deadlines()
         );
     }
 }
+
+#[test]
+fn capture_pin_and_ocr_requests_stay_view_only_with_the_capture_grant() {
+    let now = Instant::now();
+    let mut sessions = Sessions::default();
+    let mut live = owner("test.snap");
+    live.permissions = vec!["screen.capture".into()];
+    let info = sessions.issue(live.clone(), now).unwrap();
+    let caller = format!("plugin-{}", info.session_id);
+    sessions
+        .ready(&info.session_id, &caller, info.generation, now)
+        .unwrap();
+    let capture = "a".repeat(64);
+    let job = "b".repeat(64);
+    let methods = [
+        (
+            "screen.prepareCaptureExport",
+            serde_json::json!({"captureId": capture, "action": "pin"}),
+        ),
+        ("screen.ocrCapability", serde_json::json!({})),
+        (
+            "screen.startCaptureOcr",
+            serde_json::json!({"captureId": capture, "region": {"x": 0, "y": 0, "width": 10, "height": 10}}),
+        ),
+        ("screen.captureOcrStatus", serde_json::json!({"jobId": job})),
+        ("screen.cancelCaptureOcr", serde_json::json!({"jobId": job})),
+        ("screen.clearCaptureOcr", serde_json::json!({"jobId": job})),
+        (
+            "screen.copyCaptureText",
+            serde_json::json!({"text": "recognized text"}),
+        ),
+    ];
+    for (index, (method, payload)) in methods.iter().enumerate() {
+        let req = PluginRequest {
+            request_id: format!("request-{index}"),
+            method: (*method).into(),
+            payload: payload.clone(),
+            ..request(&info.session_id, info.generation)
+        };
+        let admitted = sessions.begin(&caller, &req, &live, true, now).unwrap();
+        assert_eq!(admitted.permission(), "screen.capture", "{method}");
+        // Recognition may outlive a request; the request itself stays short.
+        assert!(sessions
+            .can_commit(&caller, &req, now + Duration::from_secs(9))
+            .is_ok());
+        assert_eq!(
+            sessions
+                .can_commit(&caller, &req, now + Duration::from_secs(11))
+                .unwrap_err()
+                .code,
+            "request.timeout"
+        );
+        let mut revoked = live.clone();
+        revoked.permissions.clear();
+        let denied = PluginRequest {
+            request_id: format!("request-{index}-revoked"),
+            ..req.clone()
+        };
+        assert_eq!(
+            sessions
+                .begin(&caller, &denied, &revoked, true, now)
+                .unwrap_err()
+                .code,
+            "permission.denied",
+            "{method}"
+        );
+    }
+}

@@ -46,7 +46,7 @@ fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     }
     Ok(bytes)
 }
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(super) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     safe(path)?;
     let parent = path.parent().ok_or("updates.path")?;
     fs::create_dir_all(parent).map_err(io_error)?;
@@ -177,7 +177,7 @@ pub struct Recovery {
     disabled: bool,
 }
 #[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct Journal {
     notices: Vec<emergency::Notice>,
     previous: HashMap<String, PluginRecord>,
@@ -186,6 +186,7 @@ pub struct Journal {
     outcomes: HashMap<String, Outcome>,
     digests: HashMap<String, String>,
     changed: HashMap<String, u64>,
+    pub(super) preinstall: super::preinstall::PreinstallJournal,
 }
 impl Journal {
     pub fn touch(&mut self, id: &str, next_revision: u64) {
@@ -367,6 +368,16 @@ pub fn effective_health(r: &PluginRecord) -> PluginHealth {
     }
 }
 impl Journal {
+    pub(super) fn references_path(&self, path: &Path) -> bool {
+        self.previous
+            .values()
+            .chain(self.recovery.values().map(|j| &j.old))
+            .any(|r| {
+                r.installed_path
+                    .as_deref()
+                    .is_some_and(|p| Path::new(p) == path)
+            })
+    }
     pub fn recovering(&self, id: &str) -> bool {
         self.recovery.contains_key(id)
     }

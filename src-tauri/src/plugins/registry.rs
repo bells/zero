@@ -14,8 +14,8 @@ use crate::brand::{
 };
 
 use super::contracts::{
-    InstallPluginPackageInput, PluginHealth, PluginLifecycleResult, PluginManifest,
-    PluginMarketEntry, PluginPermission, PluginRecord, PluginSource,
+    InstallPluginPackageInput, LegacyToolIntent, PluginHealth, PluginLifecycleResult,
+    PluginManifest, PluginMarketEntry, PluginPermission, PluginRecord, PluginSource,
 };
 use super::package::{
     format_validation_issues, validate_approved_first_party_engine_package,
@@ -34,7 +34,7 @@ struct PluginRegistryDiskState {
     revision: u64,
 }
 
-const PLUGIN_REGISTRY_SCHEMA_VERSION: u16 = 6;
+const PLUGIN_REGISTRY_SCHEMA_VERSION: u16 = 7;
 
 pub struct PluginRegistry {
     pub(super) updates: super::updates::Journal,
@@ -45,6 +45,8 @@ pub struct PluginRegistry {
     excluded_records: Vec<PluginRecord>,
     engine_leases: HashMap<(String, String), usize>,
     startup_write_performed: bool,
+    /// The registry file did not exist before this launch.
+    created: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,6 +139,7 @@ impl PluginRegistry {
                     diagnostics: Vec::new(),
                     engine_leases: HashMap::new(),
                     startup_write_performed: false,
+                    created: true,
                 };
                 registry.save()?;
                 registry.startup_write_performed = true;
@@ -181,6 +184,7 @@ impl PluginRegistry {
                         diagnostics: Vec::new(),
                         engine_leases: HashMap::new(),
                         startup_write_performed: false,
+                        created: false,
                     };
                     let recovered = registry.recover_updates();
                     if changed || recovered {
@@ -199,6 +203,7 @@ impl PluginRegistry {
                         diagnostics: vec![format!("registry recovery: {error}")],
                         engine_leases: HashMap::new(),
                         startup_write_performed: false,
+                        created: false,
                     };
                     registry.save()?;
                     registry.startup_write_performed = true;
@@ -244,6 +249,42 @@ impl PluginRegistry {
 
     pub fn startup_write_performed(&self) -> bool {
         self.startup_write_performed
+    }
+
+    pub fn created(&self) -> bool {
+        self.created
+    }
+
+    /// Active and excluded records alike: a package may replace either.
+    pub(super) fn find_record_any(&self, name: &str) -> Option<&PluginRecord> {
+        self.records
+            .iter()
+            .chain(&self.excluded_records)
+            .find(|record| record.name == name)
+    }
+
+    /// No committed record, rollback copy or engine lease refers to this
+    /// extracted version directory, so an interrupted install left it behind.
+    pub(super) fn version_root_unreferenced(&self, id: &str, path: &Path) -> bool {
+        !self.records.iter().any(|record| {
+            record
+                .installed_path
+                .as_deref()
+                .is_some_and(|p| Path::new(p) == path)
+        }) && !self.updates.references_path(path)
+            && !self.engine_leases.keys().any(|(plugin, _)| plugin == id)
+    }
+
+    /// Static records this build cannot run and no verified package replaces.
+    /// Their enabled intent is preserved for an explicit installation.
+    pub fn legacy_tools(&self) -> Vec<LegacyToolIntent> {
+        self.excluded_records
+            .iter()
+            .map(|record| LegacyToolIntent {
+                name: record.name.clone(),
+                enabled: record.enabled,
+            })
+            .collect()
     }
 
     pub fn save(&self) -> Result<(), String> {
@@ -435,6 +476,7 @@ impl PluginRegistry {
             self.updates.touch(name, self.revision() + 1);
         }
         self.updates.forget(name);
+        self.updates.preinstall.note_uninstalled(name);
         if let Err(error) = self.save() {
             self.updates = journal;
             self.records.insert(index, record);
@@ -722,6 +764,7 @@ impl PluginRegistry {
             self.remember_digest(&record);
             self.updates.touch(&record.name, self.revision() + 1);
         }
+        self.updates.preinstall.note_installed(&record.name);
         let prior_excluded_records = self.excluded_records.clone();
         self.excluded_records
             .retain(|excluded| excluded.name != record.name);
@@ -967,7 +1010,7 @@ fn merge_zero_file_engine_manifest(
     merged
 }
 
-fn registry_path(root: &Path) -> PathBuf {
+pub(super) fn registry_path(root: &Path) -> PathBuf {
     root.join("registry.json")
 }
 

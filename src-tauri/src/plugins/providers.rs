@@ -47,7 +47,10 @@ pub fn implemented_capabilities() -> Vec<HostCapability> {
     ids.into_iter()
         .map(|id| HostCapability {
             id: id.into(),
-            version: if id == "power.lease" || id == "storage.plugin" {
+            // 1.1: the capture provider adds the pin export action and OCR
+            // jobs. Its OCR probe reports unavailable where no native OCR
+            // provider is compiled.
+            version: if matches!(id, "power.lease" | "storage.plugin" | "screen.capture") {
                 "1.1.0"
             } else {
                 "1.0.0"

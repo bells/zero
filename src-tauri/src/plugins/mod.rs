@@ -6,6 +6,7 @@ pub mod engine_assets;
 pub mod invoke_gate;
 pub mod market;
 pub mod package;
+pub mod preinstall;
 pub mod protocol;
 pub mod providers;
 pub mod publisher;

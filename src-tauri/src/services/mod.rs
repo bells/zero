@@ -43,7 +43,11 @@ pub mod status_bar_tooltips;
 
 pub mod desktop_entries;
 
-#[cfg(any(feature = "bundled-tools", feature = "file-engine"))]
+#[cfg(any(
+    feature = "bundled-tools",
+    feature = "file-engine",
+    all(target_os = "macos", feature = "screen-capture")
+))]
 pub mod ocr;
 
 #[cfg(feature = "bundled-tools")]

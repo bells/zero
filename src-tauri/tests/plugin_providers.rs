@@ -25,13 +25,11 @@ fn core_capability_snapshot_never_promises_unimplemented_providers() {
         capabilities.contains(&"screen.system-capture"),
         cfg!(target_os = "windows")
     );
-    assert_eq!(
-        capabilities.contains(&"screen.capture"),
-        cfg!(any(
-            target_os = "windows",
-            all(target_os = "macos", feature = "screen-capture")
-        ))
-    );
+    let capture = cfg!(any(
+        target_os = "windows",
+        all(target_os = "macos", feature = "screen-capture")
+    ));
+    assert_eq!(capabilities.contains(&"screen.capture"), capture);
     if !cfg!(all(
         target_os = "macos",
         feature = "file-engine",
@@ -58,8 +56,13 @@ fn core_capability_snapshot_never_promises_unimplemented_providers() {
         capabilities.contains(&"system.apps"),
         cfg!(target_os = "macos")
     );
+    // 1.1: power and storage gained guarded tasks / CAS; screen.capture gained
+    // the pin export action, OCR jobs and the OCR availability probe.
     assert!(snapshot.capabilities.iter().all(|p| p.version
-        == if p.id == "power.lease" || p.id == "storage.plugin" {
+        == if matches!(
+            p.id.as_str(),
+            "power.lease" | "storage.plugin" | "screen.capture"
+        ) {
             "1.1.0"
         } else {
             "1.0.0"

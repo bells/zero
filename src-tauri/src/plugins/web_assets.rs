@@ -36,6 +36,18 @@ pub fn register(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wr
                     &request,
                 );
             }
+            #[cfg(all(target_os = "macos", feature = "screen-capture"))]
+            if request
+                .uri()
+                .path()
+                .starts_with(super::capture_runtime::PIN_PATH_PREFIX)
+            {
+                return super::capture_runtime::serve_pin(
+                    context.app_handle(),
+                    context.webview_label(),
+                    &request,
+                );
+            }
             if request.uri().path().starts_with("/__zero_preview") {
                 return super::media_runtime::serve_preview(
                     context.app_handle(),

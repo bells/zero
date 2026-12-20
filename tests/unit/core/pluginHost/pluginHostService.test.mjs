@@ -20,6 +20,8 @@ test("defines explicit Rust command names for plugin host lifecycle", () => {
     uninstallPlugin: "uninstall_plugin",
     setPluginEnabled: "set_plugin_enabled",
     restoreBundledPlugins: "restore_bundled_plugins",
+    preinstallStatus: "get_preinstall_status",
+    restorePreinstalled: "restore_preinstalled_plugins",
   });
 });
 
@@ -40,6 +42,9 @@ test("invokes plugin host commands through the injected bridge", async () => {
     if (command === "list_market_plugins" || command === "list_plugins" || command === "restore_bundled_plugins") {
       return [];
     }
+
+    if (command === "get_preinstall_status") return null;
+    if (command === "restore_preinstalled_plugins") return { installed: [], failed: [] };
 
     if (command === "validate_plugin_package") {
       return {
@@ -92,6 +97,8 @@ test("invokes plugin host commands through the injected bridge", async () => {
   await service.uninstallPlugin({ name: "local-tool" });
   await service.setPluginEnabled({ name: "local-tool", enabled: false });
   await service.restoreBundledPlugins();
+  assert.equal(await service.preinstallStatus(), null);
+  assert.deepEqual(await service.restorePreinstalled(), { installed: [], failed: [] });
 
   assert.deepEqual(calls.map((call) => call.command), [
     "refresh_plugin_market",
@@ -103,6 +110,8 @@ test("invokes plugin host commands through the injected bridge", async () => {
     "uninstall_plugin",
     "set_plugin_enabled",
     "restore_bundled_plugins",
+    "get_preinstall_status",
+    "restore_preinstalled_plugins",
   ]);
   assert.deepEqual(calls[3].args, {
     input: { packagePath: "/tmp/local-tool.zplugin" },

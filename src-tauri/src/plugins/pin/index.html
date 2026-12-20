@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pinned Image</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+  <main class="pin-shell">
+    <header class="pin-titlebar" data-tauri-drag-region>
+      <span id="pin-title" data-tauri-drag-region>Pin</span>
+      <button type="button" class="pin-close" id="pin-close" aria-label="Close pinned image">x</button>
+    </header>
+    <img id="pin-image" class="pin-image" alt="Pinned screenshot" draggable="false" src="image.png">
+  </main>
+  <script type="module" src="pin.js"></script>
+</body>
+</html>

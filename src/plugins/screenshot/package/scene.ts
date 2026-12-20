@@ -1,6 +1,6 @@
 export interface Point { x: number; y: number }
 export interface Region extends Point { width: number; height: number }
-export type Tool = "crop" | "move" | "rectangle" | "ellipse" | "arrow" | "pen" | "text" | "mosaic";
+export type Tool = "crop" | "move" | "rectangle" | "ellipse" | "arrow" | "pen" | "text" | "mosaic" | "pin";
 interface Ink { color: string; width: number }
 export type Annotation =
   | { kind: "rectangle" | "ellipse"; region: Region; ink: Ink }
@@ -14,7 +14,7 @@ export function regionBetween(a: Point, b: Point): Region {
   return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
 }
 
-function intersection(a: Region, b: Region): Region | null {
+export function intersection(a: Region, b: Region): Region | null {
   const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
   const width = Math.min(a.x + a.width, b.x + b.width) - x;
   const height = Math.min(a.y + a.height, b.y + b.height) - y;

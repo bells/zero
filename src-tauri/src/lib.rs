@@ -193,6 +193,19 @@ pub fn run() {
         registry_outcome,
         registry_started,
     );
+    // Seeding finishes before a window, status item or background session can
+    // read a registry that is still being migrated.
+    let preinstall_started = performance_trace.begin();
+    let preinstall = plugins::preinstall::initialize(&registry_state);
+    performance_trace.finish(
+        "plugin_preinstall_seed",
+        match (&preinstall.bundle, &preinstall.error) {
+            (_, Some(_)) => "error",
+            (Some(_), None) => "ok",
+            (None, None) => "absent",
+        },
+        preinstall_started,
+    );
     #[cfg(feature = "file-engine")]
     let builder = plugins::engine_assets::register(builder)
         .manage(services::file::engine_bridge::FileEngineBridgeState::default())
@@ -200,6 +213,7 @@ pub fn run() {
     let builder = plugins::web_assets::register(builder)
         .manage(diagnostics.clone())
         .manage(registry_state)
+        .manage(preinstall)
         .manage(performance_trace.clone());
 
     let tauri_setup_started = performance_trace.begin();
@@ -359,12 +373,16 @@ pub fn run() {
             plugins::web_runtime::plugin_cancel,
             #[cfg(all(target_os = "macos", feature = "screen-capture"))]
             plugins::web_runtime::plugin_upload,
+            #[cfg(all(target_os = "macos", feature = "screen-capture"))]
+            plugins::web_runtime::plugin_pin_close,
             commands::plugins::validate_plugin_package,
             commands::plugins::install_market_plugin,
             commands::plugins::install_plugin_package,
             commands::plugins::uninstall_plugin,
             commands::plugins::set_plugin_enabled,
             commands::plugins::restore_bundled_plugins,
+            commands::plugins::get_preinstall_status,
+            commands::plugins::restore_preinstalled_plugins,
             commands::status_bar::get_status_bar_settings,
             commands::status_bar::set_status_bar_language,
             commands::status_bar::update_status_bar_settings,
@@ -589,6 +607,10 @@ pub fn run() {
         ) {
             app.state::<plugins::media_runtime::NativeMediaState>()
                 .shutdown();
+            #[cfg(all(target_os = "macos", feature = "screen-capture"))]
+            plugins::capture_runtime::shutdown(
+                &app.state::<plugins::capture_runtime::CaptureState>(),
+            );
             plugins::background_runtime::shutdown(app);
             app.state::<services::network_fetch::NetworkFetchState>()
                 .shutdown();
