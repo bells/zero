@@ -134,7 +134,7 @@ test("compatibility inspection forwards the raw manifest without granting execut
 
 test("host capability inspection returns actual providers without changing lifecycle", async () => {
   const expected = {
-    hostVersion: "0.1.0", apiVersion: "1.0.0", runtimeEnabled: false,
+    hostVersion: "0.1.0", apiVersion: "1.0.0", runtimeEnabled: false, officialRuntimeEnabled: true,
     capabilities: [{ id: "storage.plugin", version: "1.0.0" }],
   };
   const calls = [];

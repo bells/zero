@@ -10,6 +10,10 @@ use super::versions::{is_protocol_version, protocol_range, protocol_version_matc
 pub const API_VERSION: &str = "1.0.0";
 // This is a conformance target, not a release approval.
 pub const PUBLIC_WEB_RUNTIME_ENABLED: bool = false;
+// First-party packages run under the host's own publisher trust instead of the
+// public switch: a `zero.*` identity that a trusted publisher may release. The
+// decision is made per package and never opens the runtime to another identity.
+pub const OFFICIAL_PACKAGE_RUNTIME_ENABLED: bool = true;
 
 pub fn web_runtime_enabled() -> bool {
     #[cfg(test)]
@@ -19,6 +23,21 @@ pub fn web_runtime_enabled() -> bool {
     PUBLIC_WEB_RUNTIME_ENABLED
         || (cfg!(all(debug_assertions, target_os = "macos"))
             && std::env::var("ZERO_PLUGIN_WEB_DEV").as_deref() == Ok("1"))
+}
+
+/// Whether this build may run a Web package with this identity. A package
+/// without an identity, or with any other identity, needs the public runtime.
+pub fn package_runtime_enabled(plugin_id: Option<&str>) -> bool {
+    web_runtime_enabled()
+        || (OFFICIAL_PACKAGE_RUNTIME_ENABLED
+            && plugin_id.is_some_and(super::publisher::is_trusted_identity))
+}
+
+/// For callers that have no single package to decide for and only need to know
+/// whether starting is worthwhile.
+pub fn any_package_runtime_enabled() -> bool {
+    web_runtime_enabled()
+        || (OFFICIAL_PACKAGE_RUNTIME_ENABLED && super::publisher::has_trusted_publishers())
 }
 
 macro_rules! dto {

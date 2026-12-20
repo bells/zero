@@ -227,7 +227,9 @@ fn authorized_owner(app: &tauri::AppHandle, occurrence: &Occurrence) -> Result<(
     Ok(())
 }
 pub fn initialize(app: &tauri::AppHandle) {
-    if !super::protocol::web_runtime_enabled() {
+    // Each schedule's owner is checked against its own package below, so any
+    // runtime gate being open is enough to start.
+    if !super::protocol::any_package_runtime_enabled() {
         return;
     }
     let initialized = app.clone();

@@ -34,7 +34,7 @@ const CAPABILITY: &str = "documents.convert";
 pub(crate) fn available() -> bool {
     !cfg!(feature = "file-tool")
         && development_assets_enabled()
-        && super::protocol::web_runtime_enabled()
+        && super::protocol::any_package_runtime_enabled()
         && std::env::var_os("ZERO_DEV_HOME").is_some_and(|home| PathBuf::from(home).is_absolute())
 }
 

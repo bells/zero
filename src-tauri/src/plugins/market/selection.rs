@@ -70,7 +70,7 @@ fn issues(
         &build.host_version,
         &build.api_version,
         platform,
-        build.runtime_enabled,
+        build.permits(&m.id),
         &build.capabilities,
     );
     let mut result = Vec::new();

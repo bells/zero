@@ -1,6 +1,6 @@
 use super::contracts::{PluginManifest, PluginSource};
 use super::protocol::{
-    check_web_manifest_with_capabilities, issue, web_runtime_enabled, CompatibilityReport,
+    check_web_manifest_with_capabilities, issue, package_runtime_enabled, CompatibilityReport,
     API_VERSION,
 };
 use super::versions::{is_protocol_version, legacy_host_matches};
@@ -21,7 +21,7 @@ pub fn check_manifest(value: &Value) -> CompatibilityReport {
         value,
         env!("CARGO_PKG_VERSION"),
         current_platform(),
-        web_runtime_enabled(),
+        package_runtime_enabled(value.get("id").and_then(Value::as_str)),
         &super::providers::implemented_capabilities(),
     )
 }

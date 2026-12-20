@@ -18,7 +18,7 @@ Read this file, [the project overview](docs/project-overview.md), and [project m
 - `src/core/` must not import concrete plugins. Plugins must not import peers. Shared window, shortcut, status-bar, and lifecycle behavior belongs in host coordinators.
 - Keep Tauri handlers in `src-tauri/src/commands/` thin; place native business logic in `services/`. `plugins/` owns installed-package contracts, integrity, registry, and runtime.
 - Bundled modules are trusted at build time; full includes five, standard excludes File, and core has none. Check Rust feature gates and frontend catalogs together when changing profiles.
-- Third-party `.zplugin` packages use a separate permission/runtime boundary and cannot dynamically load Rust code. Public Web Plugin API v1 runtime remains disabled; isolated WebView/SDK development support is not a released public ecosystem. Consult [protocol status](docs/plugins/protocol-v1.md), and keep legacy process-runtime behavior distinct.
+- Third-party `.zplugin` packages use a separate permission/runtime boundary and cannot dynamically load Rust code. Public Web Plugin API v1 runtime remains disabled; isolated WebView/SDK development support is not a released public ecosystem. First-party `zero.*` packages have their own runtime gate, decided per identity against `src-tauri/plugin-publishers.json`; it neither opens nor depends on the public one. Consult [protocol status](docs/plugins/protocol-v1.md), and keep legacy process-runtime behavior distinct.
 
 ## Website and feedback boundaries
 

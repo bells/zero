@@ -115,9 +115,12 @@ fn canonical_paper_manifest_matches_the_native_provider_catalog() {
         capability_admission.issues
     );
     let actual_admission = check_manifest(&manifest);
+    // The actual admission follows the gate that applies to this identity: the
+    // public runtime, or the official one when a trusted publisher may release it.
+    let permitted = snapshot.permits(manifest["id"].as_str().unwrap());
     assert_eq!(
         actual_admission.compatible,
-        expected && snapshot.runtime_enabled,
+        expected && permitted,
         "{:?}",
         actual_admission.issues
     );
@@ -126,7 +129,7 @@ fn canonical_paper_manifest_matches_the_native_provider_catalog() {
             .issues
             .iter()
             .any(|issue| issue.code == "runtime.unsupported"),
-        !snapshot.runtime_enabled
+        !permitted
     );
     assert_eq!(
         actual_admission

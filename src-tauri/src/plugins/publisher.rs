@@ -56,6 +56,23 @@ pub fn trusted_publishers() -> Result<Vec<TrustedPublisher>, PublisherVerificati
     parse_trusted_publishers(include_str!("../../plugin-publishers.json"))
 }
 
+/// Whether a trusted publisher may release exactly this identity. The bytes
+/// still need that publisher's signature; this only selects the runtime gate.
+pub fn is_trusted_identity(plugin_id: &str) -> bool {
+    trusted_publishers().is_ok_and(|publishers| {
+        publishers.iter().any(|publisher| {
+            publisher
+                .allowed_plugin_ids
+                .iter()
+                .any(|id| id == plugin_id)
+        })
+    })
+}
+
+pub fn has_trusted_publishers() -> bool {
+    trusted_publishers().is_ok_and(|publishers| !publishers.is_empty())
+}
+
 pub fn parse_trusted_publishers(
     json: &str,
 ) -> Result<Vec<TrustedPublisher>, PublisherVerificationError> {

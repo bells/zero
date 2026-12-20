@@ -6,13 +6,15 @@ Snap 独立包的钉图与文字识别进入源码，任务 4.5 的 macOS 部分
 
 源码入口：`src-tauri/src/plugins/capture_runtime.rs`（钉图、OCR、会话绑定路由）、`plugins/pin/`（钉图窗口页面）、`capabilities/pinned-image.json`、`examples/snap_package_smoke.rs`（真实进程冒烟）、`src/sdk/`、`src/plugins/screenshot/package/`。未验收：维护者本人从真实截屏到钉图/识别的手势、屏幕录制授权流程、Windows 设备与系统截图流程。
 
+宿主的运行时门禁拆成两道。公开运行时 `PUBLIC_WEB_RUNTIME_ENABLED` 仍为 `false`，只决定第三方身份的包能否运行；新增官方包门禁 `OFFICIAL_PACKAGE_RUNTIME_ENABLED`，身份恰好被宿主发布者信任表授权的 `zero.*` 包在正式构建里也可以运行。判定入口是 `protocol::package_runtime_enabled`，兼容性检查、市场版本选择、后台事件和包检查都按包判定，宿主能力快照带 `officialRuntimeEnabled`。身份在信任表里只决定适用哪道门禁，字节的发布者签名仍单独校验。信任表为空时没有包因此获得许可。详见[协议说明](../docs/plugins/protocol-v1.md#运行时门禁)与[门禁记录](../openspec/changes/enable-core-market-tools/evidence/official-runtime-gate-2026-12-20.md)。
+
 ## 当前源码增量（2026-12-14，12-20 复核）
 
 P3 第 5 节的机制层进入源码：standard 预装种子、显式恢复意图、旧静态记录迁移与故障恢复，任务 5.2–5.4 已勾选，详见[预装种子记录](../openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)。宿主读取安装器随附的包目录，对每个包重做摘要、发布者、兼容性与解压检查，再以来源 `preinstalled` 走与市场安装相同的事务。全新数据目录直接装入并启用；已有包记录保留；旧静态记录沿用启用意图迁移；用户卸载过的工具不再装回；注册表早已存在但缺席的只提供显式恢复。首次写入预装记录前留下 `registry.backup.json`，供不认识 `preinstalled` 来源值的 `v0.1.0` 宿主降级时还原。
 
-源码入口：`src-tauri/src/plugins/preinstall.rs`、`registry.rs`（schema 7）、`commands/plugins.rs` 的 `get_preinstall_status` 与 `restore_preinstalled_plugins`，前端 `src/core/pluginHost/{contracts,usePluginHost,PluginManagerPanel}`，组装命令 `pnpm package:preinstall`（`scripts/plugin-packages/preinstall.mjs`）。
+源码入口：`src-tauri/src/plugins/preinstall.rs`、`registry.rs`（schema 7）、`commands/plugins.rs` 的 `get_preinstall_status` 与 `restore_preinstalled_plugins`，前端 `src/core/pluginHost/{contracts,usePluginHost,PluginManagerPanel}`，组装命令 `pnpm package:preinstall`（`scripts/plugin-packages/preinstall.mjs`），打包输入 `package:desktop --preinstall`（`scripts/preinstall-bundle.mjs`）。
 
-边界未变：正式 standard 仍走静态工具模块，`package:desktop` 不读取也不打包预装目录；没有发布者密钥，官方签名包无法产出；公开 Web runtime 仍关闭。种子只在不含 `bundled-tools` 的构建里运行，开发验证使用 debug 环境变量 `ZERO_PREINSTALL_DIR` 与 `example.*` 预览包。扩展管理页的恢复区、待安装列表和关于页计数没有在真实桌面流程中查看，Windows 与安装器资源目录分支未验收。2026-12-20 复核：`pnpm test` 830 通过，`cargo test --locked` 721 通过 / 0 失败 / 3 忽略，full 构建与体积图检查通过。
+边界未变：正式 standard 仍走静态工具模块；没有发布者密钥，官方签名包无法产出；公开 Web runtime 仍关闭。种子只在不含 `bundled-tools` 的构建里运行，开发验证使用 debug 环境变量 `ZERO_PREINSTALL_DIR` 与 `example.*` 预览包。2026-12-20 补上打包路径：`package:desktop --preinstall <目录>` 把已核对的预装目录作为安装包资源交付，构建前后各有门禁，目前只用于 debug 开发验证；macOS 的安装器资源目录分支已用真实 `.app` 验证，见[预装打包记录](../openspec/changes/enable-core-market-tools/evidence/preinstall-packaging-2026-12-20.md)。扩展管理页的恢复区、待安装列表和关于页计数没有在真实桌面流程中查看，Windows 未验收。2026-12-20 复核：`cargo test --locked --no-fail-fast`（默认特性）734 通过、0 失败、3 忽略；core 形态定向 56 项通过；`pnpm build` 与 `pnpm test` 通过，后者 850 项、0 失败，含预装打包 5 项。体积图检查沿用同日[钉图记录](../openspec/changes/enable-core-market-tools/evidence/snap-pin-ocr-2026-12-20.md)的结果，未重跑。
 
 ## 当前源码增量（2026-12-13）
 

@@ -8,7 +8,16 @@ pub struct PluginHostCapabilities {
     pub host_version: String,
     pub api_version: String,
     pub runtime_enabled: bool,
+    pub official_runtime_enabled: bool,
     pub capabilities: Vec<HostCapability>,
+}
+
+impl PluginHostCapabilities {
+    /// The runtime gate that applies to one package identity.
+    pub fn permits(&self, plugin_id: &str) -> bool {
+        self.runtime_enabled
+            || (self.official_runtime_enabled && super::publisher::is_trusted_identity(plugin_id))
+    }
 }
 
 pub fn implemented_capabilities() -> Vec<HostCapability> {
@@ -65,6 +74,8 @@ pub fn plugin_host_capabilities() -> PluginHostCapabilities {
         host_version: env!("CARGO_PKG_VERSION").into(),
         api_version: super::protocol::API_VERSION.into(),
         runtime_enabled: super::protocol::web_runtime_enabled(),
+        official_runtime_enabled: super::protocol::OFFICIAL_PACKAGE_RUNTIME_ENABLED
+            && super::publisher::has_trusted_publishers(),
         capabilities: implemented_capabilities(),
     }
 }

@@ -1,6 +1,8 @@
 use super::*;
 use crate::plugins::{
-    capabilities::HostCapability, market::selection::Channel, publisher::parse_trusted_publishers,
+    capabilities::HostCapability,
+    market::selection::Channel,
+    publisher::{parse_trusted_publishers, TrustedPublisher, TEST_AUTHORITY},
 };
 use serde_json::{json, Value};
 
@@ -16,6 +18,7 @@ fn build(host: &str, wallpaper: bool) -> PluginHostCapabilities {
         host_version: host.into(),
         api_version: "1.0.0".into(),
         runtime_enabled: true,
+        official_runtime_enabled: false,
         capabilities: if wallpaper {
             vec![HostCapability {
                 id: "system.wallpaper".into(),
@@ -169,4 +172,44 @@ fn host_api_platform_runtime_and_capability_boundaries() {
             .iter()
             .any(|i| i.code == code && !i.required.is_empty()));
     }
+}
+
+#[test]
+fn official_gate_admits_only_identities_a_trusted_publisher_may_release() {
+    struct Authority;
+    impl Drop for Authority {
+        fn drop(&mut self) {
+            TEST_AUTHORITY.with(|k| *k.borrow_mut() = None);
+        }
+    }
+    let _guard = Authority;
+    TEST_AUTHORITY.with(|k| {
+        *k.borrow_mut() = Some(TrustedPublisher {
+            key_id: "test-only".into(),
+            public_key: [42; 32],
+            allowed_plugin_ids: vec!["zero.paper".into()],
+        })
+    });
+    let shard: Shard = serde_json::from_value(fixture()["shard"].clone()).unwrap();
+    let mut host = build("0.1.3", true);
+    host.runtime_enabled = false;
+
+    // Without the official gate the public switch decides for every package.
+    let closed = select("zero.paper", None, &shard.releases[1..], &host, "macos")
+        .unwrap()
+        .0;
+    assert!(closed.candidate.is_none());
+    assert_eq!(closed.issues[0].code, "runtime.unsupported");
+
+    host.official_runtime_enabled = true;
+    let official = select("zero.paper", None, &shard.releases[1..], &host, "macos")
+        .unwrap()
+        .0;
+    assert!(official.candidate.is_some(), "{official:?}");
+
+    // An identity outside the publisher's allowance still needs the public runtime.
+    assert!(!host.permits("example.paper"));
+    assert!(!host.permits("zero.snap"));
+    host.official_runtime_enabled = false;
+    assert!(!host.permits("zero.paper"));
 }

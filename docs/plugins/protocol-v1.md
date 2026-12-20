@@ -1,6 +1,6 @@
 # Zero Plugin Protocol v1 实施状态
 
-更新于 2026-12-20。当前宿主体验版为 **0.1.0**，开发包声明的宿主范围为 `>=0.1.0 <0.2.0`。既有安装包的原生能力取决于其构建内容。正式 Web runtime 门禁保持关闭，macOS debug 可显式设置 `ZERO_PLUGIN_WEB_DEV=1` 验证开发包。公开支持窗口须待原生验收后确认。
+更新于 2026-12-20。当前宿主体验版为 **0.1.0**，开发包声明的宿主范围为 `>=0.1.0 <0.2.0`。既有安装包的原生能力取决于其构建内容。正式构建对第三方包的公开 Web runtime 门禁保持关闭；`zero.*` 官方包另按宿主的发布者信任表逐包判定，见[运行时门禁](#运行时门禁)。macOS debug 可显式设置 `ZERO_PLUGIN_WEB_DEV=1` 验证开发包。公开支持窗口须待原生验收后确认。
 
 ## 版本与文件
 
@@ -28,7 +28,7 @@
 node scripts/validate-plugin-protocol.mjs tests/fixtures/plugin-protocol/example.manifest.json 0.1.0 1.0.0
 ```
 
-此命令只做离线校验，不安装、不批准、不执行插件；目前运行于仓库依赖环境，独立分发的作者工具仍待完成。调用宿主时使用 `pluginHostService.checkCompatibility({ manifest })`；对应 Rust `check_plugin_compatibility` 返回 profile、hostVersion、apiVersion 和逐项 issues。正式构建会报告 `runtime.unsupported`。开发构建按实际宿主版本、API、平台和能力目录判断兼容性，同为 0.1.0 的旧构建缺少所需原生能力时仍会被拒绝。
+此命令只做离线校验，不安装、不批准、不执行插件；目前运行于仓库依赖环境，独立分发的作者工具仍待完成。调用宿主时使用 `pluginHostService.checkCompatibility({ manifest })`；对应 Rust `check_plugin_compatibility` 返回 profile、hostVersion、apiVersion 和逐项 issues。正式构建中，没有获宿主发布者信任表授权的身份会报告 `runtime.unsupported`。开发构建按实际宿主版本、API、平台和能力目录判断兼容性，同为 0.1.0 的旧构建缺少所需原生能力时仍会被拒绝。
 
 安装/启动/启用时，旧包继续按 legacy 规则检查；不兼容记录保留，不能通过 enable 把不兼容状态覆盖为 ready。内部接口没有变成公开 SDK，已有 native invoke 仍保留其实际 wire naming。
 
@@ -55,6 +55,15 @@ node scripts/validate-plugin-protocol.mjs tests/fixtures/plugin-protocol/example
 
 `zero.*` 在结构校验中属于合法标识，但名称和结构不授予官方身份。官方 Web 包在私有 staging 快照上按实际 SHA-256 校验发布者签名，再进入安装事务；安装记录保存签名，重新启用/打开时再次检查其身份。第三方 Web 包仍按原公开运行时门禁处理。
 
+## 运行时门禁
+
+2026-12-20 起宿主有两道彼此独立的门禁，判定入口是 `protocol::package_runtime_enabled(plugin_id)`：
+
+- **公开运行时** `PUBLIC_WEB_RUNTIME_ENABLED`，保持 `false`。它决定第三方身份的包能否运行；macOS debug 的 `ZERO_PLUGIN_WEB_DEV=1` 只是开发覆盖。
+- **官方包门禁** `OFFICIAL_PACKAGE_RUNTIME_ENABLED`，为 `true`。身份恰好被宿主发布者信任表中某个发布者授权的 `zero.*` 包，在正式构建里也可以运行。身份在信任表里只决定适用哪道门禁；包的字节仍必须带有该发布者的签名，这项检查在市场分片加载、安装和每次记录复核时各自独立进行。
+
+兼容性检查、市场版本选择、后台事件和包检查都按包判定。宿主能力快照多了 `officialRuntimeEnabled` 字段，表示这道门禁在当前构建是否对至少一个身份生效；信任表为空时它为 `false`，没有任何包因此获得运行许可。公开运行时没有因此打开。验证见[门禁记录](../../openspec/changes/enable-core-market-tools/evidence/official-runtime-gate-2026-12-20.md)。
+
 宿主公钥信任表为 `src-tauri/plugin-publishers.json`，当前没有发布公钥，不能安装官方市场包；这里不得放私钥或测试公钥充当真实发布者。本地导入应把版本化 envelope 保存为 `<完整包文件名>.signature.json` 放在 `.zplugin` 旁边，最多16KiB；市场安装直接使用条目中的同格式 `publisherSignature`。File 引擎的签名、批准表和资源测量独立保持。
 
 ## 钉图与文字识别
@@ -68,7 +77,7 @@ node scripts/validate-plugin-protocol.mjs tests/fixtures/plugin-protocol/example
 
 ## 预装种子与旧记录
 
-standard 的目标是随安装器携带与市场相同的签名包，并在首次启动经同一安装事务装入。该机制已进入源码（[实施记录](../../openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)），但正式 standard 构建仍使用静态工具模块：当前没有可用的官方签名包，正式构建中 Web runtime 关闭也会让每个包判为不兼容。
+standard 的目标是随安装器携带与市场相同的签名包，并在首次启动经同一安装事务装入。该机制已进入源码（[实施记录](../../openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)），预装目录也能随安装包交付（[打包记录](../../openspec/changes/enable-core-market-tools/evidence/preinstall-packaging-2026-12-20.md)），但正式 standard 构建仍使用静态工具模块：当前没有可用的官方签名包，包形态下的工具窗口、托盘贡献和快捷键也尚未接通。官方包在正式构建里的运行许可由上面的官方包门禁负责。
 
 - 包目录包含 `preinstall.json`（`schemaVersion` 为 1，`packages` 列出 `pluginId`、`version`、`archive`、`sha256`）、`.zplugin` 归档，以及 `zero.*` 对应的 `.signature.json`。`pnpm package:preinstall <输出目录> <包>...` 组装该目录；官方包缺少所选信任配置认可的签名时整次失败，且不改动输出目录。
 - 宿主对每个包重新做摘要、发布者、兼容性与解压检查，再以来源 `preinstalled` 走安装事务。该来源只表示出处，不授予任何权限。
