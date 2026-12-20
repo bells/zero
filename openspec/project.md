@@ -2,7 +2,7 @@
 
 ## 当前源码增量（2026-12-13）
 
-桌面主线转为官方插件计划，见 [ADR 0003](../docs/adr/0003-host-upgrades-and-preinstalled-plugins.md)。P1 独立版本化与 P2 更新生命周期已落入源码：`src-tauri/src/plugins/market/{history,selection}.rs` 按宿主、API、平台、运行时与实际能力选择最高兼容版本，`src-tauri/src/plugins/updates/` 实现检查提醒、权限审批、空闲/重启切换、首次激活验证、失败回滚、主动降级与可信紧急禁用。P3 五工具迁移进行中，P4 宿主自升级与 P5 发行验收未开始。宿主发布者信任表为空、公开 Web runtime 关闭、没有已发布的官方包。
+桌面主线转为官方插件计划，见 [ADR 0003](../docs/adr/0003-host-upgrades-and-preinstalled-plugins.md)。P1 独立版本化与 P2 更新生命周期已落入源码：`src-tauri/src/plugins/market/{history,selection}.rs` 按宿主、API、平台、运行时与实际能力选择最高兼容版本，`src-tauri/src/plugins/updates/` 实现检查提醒、权限审批、空闲/重启切换、首次激活验证、失败回滚、主动降级与可信紧急禁用。P3 五工具迁移进行中，P4 宿主自升级与 P5 发行验收未开始。宿主发布者信任表已登记维护者公钥但没有官方签名包、公开 Web runtime 关闭、没有已发布的官方包。
 
 官网当前生成 56 个公开页面及 2 个错误页，含与桌面共用 `market.json` 目录的 `/plugins/`、`/en/plugins/`。下方按日期保留的旧数量属于历史快照。
 
@@ -81,7 +81,7 @@ The host and each official tool version independently from `0.1.0`. A tool's rel
 - Version selection picks the highest release that is newer than the installed version, compatible with the current host build, not withdrawn and not emergency-disabled, and explains why a newer release is not offered. Rust is the final judge; the TypeScript market model mirrors its response.
 - The update lifecycle is host-managed: a check 30 seconds after launch and then every 24 hours with a 15-minute retry after failure, per-version skip, permission review, idle or restart switching, per-plugin recovery points in the registry journal, first-activation verification, rollback, user-initiated downgrade and signed emergency notices. Only a management window changes preferences or submits updates.
 - Online and offline packages share one verification: publisher signature, digest, identity, compatibility and permissions, checked against the `pluginId/version/sha256/registryRevision` the user confirmed. A market refresh never installs, downgrades or enables a plugin by itself.
-- `PUBLIC_WEB_RUNTIME_ENABLED` stays false for third-party packages. Official `zero.*` packages run under a separate gate decided per identity against `src-tauri/plugin-publishers.json`, which currently lists no publisher, so the normal host still cannot run an official package. Source completion is not release approval, and the File engine keeps its own approval policy.
+- `PUBLIC_WEB_RUNTIME_ENABLED` stays false for third-party packages. Official `zero.*` packages run under a separate gate decided per identity against `src-tauri/plugin-publishers.json`, which now lists one maintainer publisher for the five official identities. No official package has been signed with the matching private key yet, so the normal host has still not run an official package. Source completion is not release approval, and the File engine keeps its own approval policy.
 
 Decisions: [ADR 0001](../docs/adr/0001-independent-plugin-updates.md), [ADR 0002](../docs/adr/0002-plugin-release-history.md), [ADR 0003](../docs/adr/0003-host-upgrades-and-preinstalled-plugins.md). Terms: [CONTEXT.md](../CONTEXT.md).
 

@@ -40,7 +40,7 @@ pnpm package:desktop --profile standard --target aarch64-apple-darwin --ci
 
 ## 预装包目录（尚未接入正式 standard）
 
-`pnpm package:preinstall <输出目录> <包>...` 把 `.zplugin` 及 `zero.*` 的签名 sidecar 组装成宿主可读取的 `preinstall/` 目录，索引摘要取自实际交付的字节。官方包必须带有 `src-tauri/plugin-publishers.json` 认可的签名；该文件目前为空，因此现在无法组装含官方包的目录。
+`pnpm package:preinstall <输出目录> <包>...` 把 `.zplugin` 及 `zero.*` 的签名 sidecar 组装成宿主可读取的 `preinstall/` 目录，索引摘要取自实际交付的字节。官方包必须带有 `src-tauri/plugin-publishers.json` 认可的签名。该信任表已登记维护者的发布者公钥（`watson-ed25519-2026`，授权五个官方身份），对应私钥由维护者在仓库外保管；签出官方包后才能组装含官方包的目录，这条路尚未用真实官方签名包走通。
 
 `pnpm package:desktop --profile core --debug --preinstall <目录>` 把这样一个目录作为安装包资源交付，用于在本机走通“安装器自带的预装目录”这条启动路径。构建前脚本重新核对目录布局、每个摘要和官方签名；构建后把 `.app` 内的副本与已核对的目录逐字节比较，并把包列表和比较结果写进 `sizes.json` 的 `preinstall`。Windows 安装器把资源嵌在安装程序里，脚本不做这一步比较。debug 产物在 `build/packages/debug/<profile>`，文件名带 `_debug`，不替换试用包。Tauri 同时会把资源复制到 Cargo 输出目录，所以该目录下的裸可执行文件启动时同样能读到它。
 

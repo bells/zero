@@ -5,8 +5,8 @@
 - P3 第 5 节的机制层入源码：standard 预装种子、显式恢复、旧静态记录迁移与故障恢复。入口 `src-tauri/src/plugins/preinstall.rs`，前端 `src/core/pluginHost/` 的恢复区，组装命令 `pnpm package:preinstall`；记录见 [预装种子记录](openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)。任务 5.2–5.4 已勾选，5.1 与 5.5 开放。
 - 种子判定：全新数据目录直接装入并启用；已有包记录保留；旧静态记录沿用启用意图；卸载过的不回种；注册表早已存在但缺席的只提供显式恢复。来源 `preinstalled` 只表示出处。首次写入前留下 `registry.backup.json`，因为 `v0.1.0` 宿主不认识这个来源值。
 - Snap 独立包的钉图与 OCR 已进入源码（2026-12-20）：`capture_runtime.rs` 的 `pin` 导出动作、宿主自有的 `plugin-pin-*` 置顶窗口和按视图的 OCR 作业，`screen.capture` 能力 1.1.0；`screen-capture` 特性带入 macOS Vision。`examples/snap_package_smoke.rs` 是真实进程冒烟；维护者真机手势、屏幕录制授权和 Windows 仍未验收，记录见 [钉图与 OCR 记录](openspec/changes/enable-core-market-tools/evidence/snap-pin-ocr-2026-12-20.md)。
-- 种子只在不含 `bundled-tools` 的构建运行。正式 standard 仍是静态模块。切换 5.5 还差两个前提：官方签名包（发布者信任表仍为空，待维护者配置）和包形态下工具的承载方式（视图窗口形态、托盘贡献、快捷键尚未接通）。
-- 运行时门禁于 2026-12-20 拆成两道。公开运行时 `PUBLIC_WEB_RUNTIME_ENABLED` 仍为 `false`，只决定第三方身份的包能否运行；官方包门禁 `OFFICIAL_PACKAGE_RUNTIME_ENABLED` 让身份恰好被宿主信任表授权的 `zero.*` 包在正式构建里也能运行。判定入口 `protocol::package_runtime_enabled`，兼容性检查、市场版本选择、后台事件和包检查都按包判定，字节的发布者签名仍单独校验。信任表为空时没有包因此获得许可。记录见 [门禁记录](openspec/changes/enable-core-market-tools/evidence/official-runtime-gate-2026-12-20.md)。
+- 种子只在不含 `bundled-tools` 的构建运行。正式 standard 仍是静态模块。切换 5.5 还差两个前提：官方签名包（信任表已于 2026-12-20 登记维护者公钥，待维护者用对应私钥签出官方包）和包形态下工具的承载方式（视图窗口形态、托盘贡献、快捷键尚未接通）。
+- 运行时门禁于 2026-12-20 拆成两道。公开运行时 `PUBLIC_WEB_RUNTIME_ENABLED` 仍为 `false`，只决定第三方身份的包能否运行；官方包门禁 `OFFICIAL_PACKAGE_RUNTIME_ENABLED` 让身份恰好被宿主信任表授权的 `zero.*` 包在正式构建里也能运行。判定入口 `protocol::package_runtime_enabled`，兼容性检查、市场版本选择、后台事件和包检查都按包判定，字节的发布者签名仍单独校验。信任表为空时没有包因此获得许可；登记维护者公钥后五个官方身份适用官方门禁，字节签名仍单独校验。记录见 [门禁记录](openspec/changes/enable-core-market-tools/evidence/official-runtime-gate-2026-12-20.md)。
 - 承载方式的现行规范：`standardize-zero-plugin-protocol` 规定 main/tray 贡献只是入口，内容由宿主打开独立 WebView 工具窗口，主面板和托盘显示入口与会话状态；`contributes` 里的 commands、keybindings、statusBarItems 目前只有校验，宿主不执行，四个工具包也都没有声明。把包视图内嵌进托盘或主窗口需要 Tauri 的 `unstable` 特性（`Window::add_child`），并与上述规范和 P3 设计里“不用 iframe 或把动态脚本导入 main/tray”相悖。2026-12-20 已就“沿用独立窗口并做实声明式贡献，还是改规范走内嵌”向维护者提问，尚无答复。
 - 开发验证两条路：debug 的 `ZERO_PREINSTALL_DIR` 加 `example.*` 预览包；或把已组装的目录经 `package:desktop --profile core --debug --preinstall <目录>` 打进 debug 安装包（`scripts/preinstall-bundle.mjs`，构建前后各有门禁，目前只用于开发验证）。2026-12-20 用真实 `.app` 验证了 macOS 的安装器资源目录分支，记录见 [预装打包记录](openspec/changes/enable-core-market-tools/evidence/preinstall-packaging-2026-12-20.md)。Tauri 会把资源同时复制到 Cargo 输出目录，那里的裸可执行文件启动时也能读到。
 - OpenSpec 为 48 个活跃变更、1458 项任务、238 项未勾选。
@@ -15,7 +15,7 @@
 
 - 桌面主线是官方插件计划，决策与顺序见 [ADR 0003](docs/adr/0003-host-upgrades-and-preinstalled-plugins.md)：P1 独立版本化与 P2 更新生命周期已落入源码，P3 五工具迁移为独立包进行中，P4 宿主自升级与 P5 签名、发行、真机验收未开始。
 - 源码入口：版本选择 `src-tauri/src/plugins/market/{history,selection}.rs`，更新事务 `src-tauri/src/plugins/updates/`，前端 `src/core/pluginHost/pluginUpdates.ts`，单工具发行 CLI `pnpm plugin`（`scripts/plugin-packages/`）。五个工具都有 `src/plugins/<tool>/package/` 独立包源码，与内置静态模块并存，托盘/主窗口仍渲染静态模块。
-- 门禁未变：`src-tauri/plugin-publishers.json` 为空、`PUBLIC_WEB_RUNTIME_ENABLED = false`、GitHub 无 Release、`market.json` 无可安装条目。源码完成不等于发行批准。
+- 发行门禁仍未打开：`src-tauri/plugin-publishers.json` 已登记维护者公钥但尚无官方签名包、`PUBLIC_WEB_RUNTIME_ENABLED = false`、GitHub 无 Release、`market.json` 无可安装条目。源码完成不等于发行批准。
 - 电源读取：`PowerReader::read()` 在槽位被占时立即返回 unknown，只用于轮询和 SDK 快照；准入与条件更新这类必须在返回前生效的决策用 `read_fresh()`，在有界时间内等自己的读数。读取器忙不等于读数未知。
 - 时序类测试用依赖顺序断言，不用墙钟预算：让持锁方等待被测操作返回后再放锁，而不是断言"若干毫秒内完成"。
 - OpenSpec 为 48 个活跃变更、1458 项任务、241 项未勾选，主 specs 仍两项。

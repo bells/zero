@@ -62,9 +62,9 @@ node scripts/validate-plugin-protocol.mjs tests/fixtures/plugin-protocol/example
 - **公开运行时** `PUBLIC_WEB_RUNTIME_ENABLED`，保持 `false`。它决定第三方身份的包能否运行；macOS debug 的 `ZERO_PLUGIN_WEB_DEV=1` 只是开发覆盖。
 - **官方包门禁** `OFFICIAL_PACKAGE_RUNTIME_ENABLED`，为 `true`。身份恰好被宿主发布者信任表中某个发布者授权的 `zero.*` 包，在正式构建里也可以运行。身份在信任表里只决定适用哪道门禁；包的字节仍必须带有该发布者的签名，这项检查在市场分片加载、安装和每次记录复核时各自独立进行。
 
-兼容性检查、市场版本选择、后台事件和包检查都按包判定。宿主能力快照多了 `officialRuntimeEnabled` 字段，表示这道门禁在当前构建是否对至少一个身份生效；信任表为空时它为 `false`，没有任何包因此获得运行许可。公开运行时没有因此打开。验证见[门禁记录](../../openspec/changes/enable-core-market-tools/evidence/official-runtime-gate-2026-12-20.md)。
+兼容性检查、市场版本选择、后台事件和包检查都按包判定。宿主能力快照多了 `officialRuntimeEnabled` 字段，表示这道门禁在当前构建是否对至少一个身份生效；信任表为空时它为 `false`；信任表登记发布者后为 `true`，但包的字节仍须带有该发布者的签名。公开运行时没有因此打开。验证见[门禁记录](../../openspec/changes/enable-core-market-tools/evidence/official-runtime-gate-2026-12-20.md)。
 
-宿主公钥信任表为 `src-tauri/plugin-publishers.json`，当前没有发布公钥，不能安装官方市场包；这里不得放私钥或测试公钥充当真实发布者。本地导入应把版本化 envelope 保存为 `<完整包文件名>.signature.json` 放在 `.zplugin` 旁边，最多16KiB；市场安装直接使用条目中的同格式 `publisherSignature`。File 引擎的签名、批准表和资源测量独立保持。
+宿主公钥信任表为 `src-tauri/plugin-publishers.json`，当前登记了维护者的发布者公钥（`watson-ed25519-2026`，授权五个官方身份），但尚无官方签名包，官方市场包仍不能安装；这里不得放私钥或测试公钥充当真实发布者。本地导入应把版本化 envelope 保存为 `<完整包文件名>.signature.json` 放在 `.zplugin` 旁边，最多16KiB；市场安装直接使用条目中的同格式 `publisherSignature`。File 引擎的签名、批准表和资源测量独立保持。
 
 ## 钉图与文字识别
 

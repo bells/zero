@@ -1,4 +1,16 @@
 {
   "schemaVersion": 1,
-  "publishers": []
+  "publishers": [
+    {
+      "keyId": "watson-ed25519-2026",
+      "publicKey": "S1WjClSlDwT4ly9tfs9FJBgkstU2U+JuAheU9M/QaLw=",
+      "allowedPluginIds": [
+        "zero.snap",
+        "zero.awake",
+        "zero.paper",
+        "zero.launch",
+        "zero.file"
+      ]
+    }
+  ]
 }

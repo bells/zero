@@ -32,7 +32,7 @@ P3 第 5 节的机制层进入源码：standard 预装种子、显式恢复意�
 
 P3 的账面低估了实际进度：五个工具都有可构建的 `src/plugins/<tool>/package/`，以 `example.*` 开发身份装入隔离的 macOS Debug Core 后基本功能可用，维护者在 2026-11-20 确认过（[QA 记录](../openspec/changes/enable-core-market-tools/evidence/snap-file-qa-2026-11-20.md)）。独立包是经 `src/sdk` 调用宿主能力的瘦身实现，不是内置模块的移植（Snap 内置模块约 6.6k 行，独立包约 1.0k 行）。尚未完成：standard 仍走静态模块，未改为预装包；Snap 独立包的钉图与 OCR 已进入源码但未做维护者真机验收；Windows 未验证。预装种子、卸载不回种与旧记录迁移的机制于 2026-12-14 进入源码，见上。
 
-发行与信任链保持关闭：GitHub 没有 Release（本地有 `v0.1.0` tag）；`market.json` 的 `plugins` 为空；`src-tauri/plugin-publishers.json` 发布者列表为空；`PUBLIC_WEB_RUNTIME_ENABLED = false`。任务账面不是发行状态。
+发行与信任链保持关闭：GitHub 没有 Release（本地有 `v0.1.0` tag）；`market.json` 的 `plugins` 为空；`src-tauri/plugin-publishers.json` 已登记维护者公钥（五个官方身份）但没有官方签名包；`PUBLIC_WEB_RUNTIME_ENABLED = false`。任务账面不是发行状态。
 
 官网当前生成 56 个公开页面及 2 个错误页，反馈为 18 个默认关闭的稳定线程。2026-12-13 抽查生产站点 `/`、`/tools/`、`/en/tools/`、`/plugins/`、`/en/plugins/` 与三个工具页均返回 200，`/tools/` 列出 17 个在线工具。正文中的当前数量已按本次核对更新；下方按日期保留的段落仍是历史快照。
 
