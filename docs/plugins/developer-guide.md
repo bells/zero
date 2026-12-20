@@ -33,7 +33,7 @@ node scripts/package-plugin-notes.mjs --development
 
 Both Notes archives declare Host `>=0.1.0 <0.2.0`. Use the development archive in a macOS debug build with `ZERO_PLUGIN_WEB_DEV=1`. The offline manifest validator checks structure and semantics, not installed-package authority or platform readiness. See Protocol v1 for legacy migration and the separate File signature/approval policy.
 
-To exercise first-launch seeding in a debug build without bundled tools, assemble a directory with `pnpm package:preinstall` and point `ZERO_PREINSTALL_DIR` at it. The host repeats every package check before installing; the override only selects the directory.
+To exercise first-launch seeding in a debug build without bundled tools, assemble a directory with `pnpm package:preinstall` and point `ZERO_PREINSTALL_DIR` at it. The host repeats every package check before installing; the override only selects the directory. To exercise the directory an installer ships instead, pass it to `pnpm package:desktop --debug --preinstall <directory>`; see [packaging](../../packaging.md).
 
 ## Package layout
 

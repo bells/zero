@@ -40,7 +40,11 @@ pnpm package:desktop --profile standard --target aarch64-apple-darwin --ci
 
 ## 预装包目录（尚未接入正式 standard）
 
-`pnpm package:preinstall <输出目录> <包>...` 把 `.zplugin` 及 `zero.*` 的签名 sidecar 组装成宿主可读取的 `preinstall/` 目录，索引摘要取自实际交付的字节。官方包必须带有 `src-tauri/plugin-publishers.json` 认可的签名；该文件目前为空，因此现在无法组装含官方包的目录。试用 standard 仍内置四个静态工具，`package:desktop` 不读取也不打包这个目录。切换条件与现状见[预装种子记录](../openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)。
+`pnpm package:preinstall <输出目录> <包>...` 把 `.zplugin` 及 `zero.*` 的签名 sidecar 组装成宿主可读取的 `preinstall/` 目录，索引摘要取自实际交付的字节。官方包必须带有 `src-tauri/plugin-publishers.json` 认可的签名；该文件目前为空，因此现在无法组装含官方包的目录。
+
+`pnpm package:desktop --profile core --debug --preinstall <目录>` 把这样一个目录作为安装包资源交付，用于在本机走通“安装器自带的预装目录”这条启动路径。构建前脚本重新核对目录布局、每个摘要和官方签名；构建后把 `.app` 内的副本与已核对的目录逐字节比较，并把包列表和比较结果写进 `sizes.json` 的 `preinstall`。Windows 安装器把资源嵌在安装程序里，脚本不做这一步比较。debug 产物在 `build/packages/debug/<profile>`，文件名带 `_debug`，不替换试用包。Tauri 同时会把资源复制到 Cargo 输出目录，所以该目录下的裸可执行文件启动时同样能读到它。
+
+规则不随参数放宽：带静态工具模块的 profile（full 和当前的 standard）一律拒绝，因为同一个 ID 不能同时有静态模块和包；正式安装包只有在 profile 声明了预装工具时才接受该目录，并且必须恰好是这些官方工具、版本与本检出的工具清单一致。目前没有 profile 声明预装工具，所以这条路径现在只用于开发验证。试用 standard 仍内置四个静态工具。切换条件见[预装种子记录](../openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)，打包路径的验证见[预装打包记录](../openspec/changes/enable-core-market-tools/evidence/preinstall-packaging-2026-12-20.md)。
 
 ## 验证边界
 
