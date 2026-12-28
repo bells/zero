@@ -1,0 +1,402 @@
+{
+  "notice": "Public synthetic pre-check reports produced by plugins::host_upgrade tests. The build identity and signatures come from a public test seed; nothing here describes a real build.",
+  "mixed": {
+    "currentVersion": "0.1.0",
+    "targetVersion": "0.2.0",
+    "buildId": "18a446ec02d235944fb0a2e6b0eb019bc55f718a94c4c9b2686a279e7442844d",
+    "verified": true,
+    "targetIssues": [],
+    "notes": {
+      "zh": "升级预检查的目标构建",
+      "en": "Target build for the upgrade pre-check"
+    },
+    "registryRevision": 7,
+    "market": "fresh",
+    "plugins": [
+      {
+        "pluginId": "zero.snap",
+        "installedVersion": "0.1.0",
+        "status": "compatible",
+        "candidateVersion": null,
+        "issues": []
+      },
+      {
+        "pluginId": "zero.paper",
+        "installedVersion": "1.0.0",
+        "status": "needsUpdate",
+        "candidateVersion": "1.3.0",
+        "issues": [
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.3 <0.2.0",
+            "actual": "0.2.0"
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.file",
+        "installedVersion": "0.1.0",
+        "status": "noCompatible",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "capability.missing",
+            "condition": "documents.convert",
+            "required": "^1.0.0",
+            "actual": null
+          },
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.0 <0.2.0",
+            "actual": "0.2.0"
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.launch",
+        "installedVersion": "0.1.0",
+        "status": "unknown",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "capability.missing",
+            "condition": "system.apps.read",
+            "required": "^1.0.0",
+            "actual": null
+          },
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.0 <0.2.0",
+            "actual": "0.2.0"
+          },
+          {
+            "code": "market.unavailable",
+            "condition": "hostUpgrade",
+            "required": "",
+            "actual": null
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.legacy",
+        "installedVersion": "0.1.0",
+        "status": "noCompatible",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.0 <0.2.0",
+            "actual": "0.2.0"
+          }
+        ]
+      }
+    ],
+    "confirmed": null
+  },
+  "stale": {
+    "currentVersion": "0.1.0",
+    "targetVersion": "0.2.0",
+    "buildId": "18a446ec02d235944fb0a2e6b0eb019bc55f718a94c4c9b2686a279e7442844d",
+    "verified": true,
+    "targetIssues": [],
+    "notes": {
+      "zh": "升级预检查的目标构建",
+      "en": "Target build for the upgrade pre-check"
+    },
+    "registryRevision": 7,
+    "market": "stale",
+    "plugins": [
+      {
+        "pluginId": "zero.snap",
+        "installedVersion": "0.1.0",
+        "status": "compatible",
+        "candidateVersion": null,
+        "issues": []
+      },
+      {
+        "pluginId": "zero.paper",
+        "installedVersion": "1.0.0",
+        "status": "needsUpdate",
+        "candidateVersion": "1.3.0",
+        "issues": [
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.3 <0.2.0",
+            "actual": "0.2.0"
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.file",
+        "installedVersion": "0.1.0",
+        "status": "noCompatible",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "capability.missing",
+            "condition": "documents.convert",
+            "required": "^1.0.0",
+            "actual": null
+          },
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.0 <0.2.0",
+            "actual": "0.2.0"
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.launch",
+        "installedVersion": "0.1.0",
+        "status": "unknown",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "capability.missing",
+            "condition": "system.apps.read",
+            "required": "^1.0.0",
+            "actual": null
+          },
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.0 <0.2.0",
+            "actual": "0.2.0"
+          },
+          {
+            "code": "market.unavailable",
+            "condition": "hostUpgrade",
+            "required": "",
+            "actual": null
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.legacy",
+        "installedVersion": "0.1.0",
+        "status": "noCompatible",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.0 <0.2.0",
+            "actual": "0.2.0"
+          }
+        ]
+      }
+    ],
+    "confirmed": {
+      "targetVersion": "0.2.0",
+      "buildId": "18a446ec02d235944fb0a2e6b0eb019bc55f718a94c4c9b2686a279e7442844d",
+      "registryRevision": 7
+    }
+  },
+  "offline": {
+    "currentVersion": "0.1.0",
+    "targetVersion": "0.2.0",
+    "buildId": "18a446ec02d235944fb0a2e6b0eb019bc55f718a94c4c9b2686a279e7442844d",
+    "verified": true,
+    "targetIssues": [],
+    "notes": {
+      "zh": "升级预检查的目标构建",
+      "en": "Target build for the upgrade pre-check"
+    },
+    "registryRevision": 7,
+    "market": "unavailable",
+    "plugins": [
+      {
+        "pluginId": "zero.snap",
+        "installedVersion": "0.1.0",
+        "status": "compatible",
+        "candidateVersion": null,
+        "issues": []
+      },
+      {
+        "pluginId": "zero.paper",
+        "installedVersion": "1.0.0",
+        "status": "unknown",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.3 <0.2.0",
+            "actual": "0.2.0"
+          },
+          {
+            "code": "market.unavailable",
+            "condition": "hostUpgrade",
+            "required": "",
+            "actual": null
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.file",
+        "installedVersion": "0.1.0",
+        "status": "unknown",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "capability.missing",
+            "condition": "documents.convert",
+            "required": "^1.0.0",
+            "actual": null
+          },
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.0 <0.2.0",
+            "actual": "0.2.0"
+          },
+          {
+            "code": "market.unavailable",
+            "condition": "hostUpgrade",
+            "required": "",
+            "actual": null
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.launch",
+        "installedVersion": "0.1.0",
+        "status": "unknown",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "capability.missing",
+            "condition": "system.apps.read",
+            "required": "^1.0.0",
+            "actual": null
+          },
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.0 <0.2.0",
+            "actual": "0.2.0"
+          },
+          {
+            "code": "market.unavailable",
+            "condition": "hostUpgrade",
+            "required": "",
+            "actual": null
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.legacy",
+        "installedVersion": "0.1.0",
+        "status": "noCompatible",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "host.incompatible",
+            "condition": "engines.zero",
+            "required": ">=0.1.0 <0.2.0",
+            "actual": "0.2.0"
+          }
+        ]
+      }
+    ],
+    "confirmed": null
+  },
+  "unverified": {
+    "currentVersion": "0.1.0",
+    "targetVersion": "0.2.0",
+    "buildId": "18a446ec02d235944fb0a2e6b0eb019bc55f718a94c4c9b2686a279e7442844d",
+    "verified": false,
+    "targetIssues": [
+      {
+        "code": "target.signature",
+        "required": "",
+        "actual": null
+      }
+    ],
+    "notes": {
+      "zh": "",
+      "en": ""
+    },
+    "registryRevision": 7,
+    "market": "fresh",
+    "plugins": [
+      {
+        "pluginId": "zero.snap",
+        "installedVersion": "0.1.0",
+        "status": "unknown",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "target.unverified",
+            "condition": "hostUpgrade",
+            "required": "",
+            "actual": null
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.paper",
+        "installedVersion": "1.0.0",
+        "status": "unknown",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "target.unverified",
+            "condition": "hostUpgrade",
+            "required": "",
+            "actual": null
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.file",
+        "installedVersion": "0.1.0",
+        "status": "unknown",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "target.unverified",
+            "condition": "hostUpgrade",
+            "required": "",
+            "actual": null
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.launch",
+        "installedVersion": "0.1.0",
+        "status": "unknown",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "target.unverified",
+            "condition": "hostUpgrade",
+            "required": "",
+            "actual": null
+          }
+        ]
+      },
+      {
+        "pluginId": "zero.legacy",
+        "installedVersion": "0.1.0",
+        "status": "unknown",
+        "candidateVersion": null,
+        "issues": [
+          {
+            "code": "target.unverified",
+            "condition": "hostUpgrade",
+            "required": "",
+            "actual": null
+          }
+        ]
+      }
+    ],
+    "confirmed": null
+  }
+}

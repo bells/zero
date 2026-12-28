@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use super::contracts::{PluginMarketEntry, PluginMarketIndex};
+use std::collections::HashMap;
 
 pub const DEFAULT_PLUGIN_MARKET_URL: &str =
     "https://raw.githubusercontent.com/bells/zero/main/market.json";
@@ -39,6 +40,10 @@ pub struct PluginMarketSnapshot {
     pub entries: Vec<PluginMarketEntry>,
     #[serde(default)]
     pub selections: Vec<selection::VersionSelection>,
+    /// Verified release history per plugin. In memory only: the upgrade report
+    /// re-runs selection against another host build and needs the full records.
+    #[serde(skip)]
+    pub(in crate::plugins) releases: HashMap<String, Vec<selection::Release>>,
     pub stale: bool,
 }
 
@@ -209,6 +214,7 @@ impl PluginMarketCache {
             updated_at: market.updated_at,
             entries: market.plugins,
             selections: Vec::new(),
+            releases: HashMap::new(),
             stale: false,
         };
 

@@ -14,7 +14,7 @@ const ENVELOPE_FIELDS = ['schemaVersion', 'keyId', 'pluginId', 'pluginVersion', 
 const keyIdValid = value => typeof value === 'string' && /^[a-zA-Z0-9._-]{1,128}$/.test(value);
 const pluginIdValid = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{1,63}$/.test(value);
 
-function exactFields(value, fields) {
+export function exactFields(value, fields) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
     || Object.keys(value).length !== fields.length || fields.some(field => !Object.hasOwn(value, field))) {
     throw new Error('Malformed fields or unknown schema in publisher metadata');
@@ -23,7 +23,7 @@ function exactFields(value, fields) {
 
 // JSON.parse discards duplicate object members, unlike the Rust serde contract.
 // Use the existing TypeScript JSON AST to reject them before parsing authority.
-function strictJson(bytes) {
+export function strictJson(bytes) {
   try {
     const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     const value = JSON.parse(source);
@@ -44,7 +44,7 @@ function strictJson(bytes) {
   } catch { throw new Error('Invalid or duplicate publisher metadata fields'); }
 }
 
-async function boundedFile(file, maxBytes) {
+export async function boundedFile(file, maxBytes) {
   if (typeof file !== 'string' || !file) throw new Error('An explicit file path is required');
   const handle = await fs.open(file, constants.O_RDONLY | constants.O_NONBLOCK | (constants.O_NOFOLLOW ?? 0));
   try {
@@ -62,14 +62,14 @@ async function boundedFile(file, maxBytes) {
   } finally { await handle.close(); }
 }
 
-function base64Bytes(value, size) {
+export function base64Bytes(value, size) {
   if (typeof value !== 'string' || value.length !== Math.ceil(size / 3) * 4) throw new Error('Invalid canonical base64 publisher field');
   const bytes = Buffer.from(value, 'base64');
   if (bytes.length !== size || bytes.toString('base64') !== value) throw new Error('Invalid canonical base64 publisher field');
   return bytes;
 }
 
-function publicKeyObject(bytes) {
+export function publicKeyObject(bytes) {
   // Reject small-order encodings before OpenSSL verification, including alternate
   // sign-bit encodings. The constants are the standard libsodium small-order list:
   // https://github.com/jedisct1/libsodium/blob/master/src/libsodium/crypto_core/ed25519/ref10/ed25519_ref10.c
@@ -90,7 +90,10 @@ async function trustedPublishers(trustConfigFile = DEFAULT_TRUST) {
   if (config.schemaVersion !== 1 || !Array.isArray(config.publishers) || config.publishers.length > 32) throw new Error('Invalid trust configuration schema');
   const keys = new Set();
   return config.publishers.map(publisher => {
-    exactFields(publisher, ['keyId', 'publicKey', 'allowedPluginIds']);
+    // `hostReleases` is opt-in; plugin identity authority never implies it.
+    const fields = ['keyId', 'publicKey', 'allowedPluginIds'];
+    exactFields(publisher, publisher.hostReleases === undefined ? fields : [...fields, 'hostReleases']);
+    if (publisher.hostReleases !== undefined && typeof publisher.hostReleases !== 'boolean') throw new Error('Invalid trust configuration schema');
     if (!keyIdValid(publisher.keyId) || keys.has(publisher.keyId) || !Array.isArray(publisher.allowedPluginIds)
       || publisher.allowedPluginIds.length < 1 || publisher.allowedPluginIds.length > 64) throw new Error('Invalid publisher trust configuration');
     keys.add(publisher.keyId);
@@ -102,6 +105,11 @@ async function trustedPublishers(trustConfigFile = DEFAULT_TRUST) {
     const bytes = base64Bytes(publisher.publicKey, 32);
     return { ...publisher, bytes, key: publicKeyObject(bytes) };
   });
+}
+
+/** Only publishers the table explicitly allows to describe host builds. */
+export async function trustedHostReleasePublishers(trustConfigFile = DEFAULT_TRUST) {
+  return (await trustedPublishers(trustConfigFile)).filter(publisher => publisher.hostReleases === true);
 }
 
 /** Rust publisher.rs is the authority for this versioned, length-prefixed wire format. */
@@ -146,7 +154,8 @@ function verifyEnvelope(envelope, report, publishers) {
   if (!verify(null, payload, publisher.key, base64Bytes(envelope.signature, 64))) throw new Error('Invalid Ed25519 publisher signature');
 }
 
-async function publishSidecar(sidecarPath, content) {
+/** Links content into place without following symlinks; an identical file is fine, anything else is not. */
+export async function publishExclusive(sidecarPath, content) {
   const staging = path.join(path.dirname(sidecarPath), `.publisher-${randomUUID()}.tmp`);
   try {
     await fs.writeFile(staging, content, { flag: 'wx', mode: 0o644 });
@@ -180,7 +189,7 @@ export async function signPluginPackage({ archivePath, keyId, privateKeyFile, tr
   envelope.signature = sign(null, officialPackageSignaturePayload(envelope), privateKey).toString('base64');
   verifyEnvelope(envelope, report, publishers);
   const sidecarPath = `${archivePath}.signature.json`;
-  await publishSidecar(sidecarPath, Buffer.from(`${JSON.stringify(envelope, null, 2)}\n`));
+  await publishExclusive(sidecarPath, Buffer.from(`${JSON.stringify(envelope, null, 2)}\n`));
   return { sidecarPath, envelope, archiveBytes: report.archiveBytes, publisherVerified: true, releaseApproved: false };
 }
 

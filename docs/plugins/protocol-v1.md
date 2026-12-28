@@ -1,6 +1,6 @@
 # Zero Plugin Protocol v1 实施状态
 
-更新于 2026-12-20。当前宿主体验版为 **0.1.0**，开发包声明的宿主范围为 `>=0.1.0 <0.2.0`。既有安装包的原生能力取决于其构建内容。正式构建对第三方包的公开 Web runtime 门禁保持关闭；`zero.*` 官方包另按宿主的发布者信任表逐包判定，见[运行时门禁](#运行时门禁)。macOS debug 可显式设置 `ZERO_PLUGIN_WEB_DEV=1` 验证开发包。公开支持窗口须待原生验收后确认。
+更新于 2026-12-28。当前宿主体验版为 **0.1.0**，开发包声明的宿主范围为 `>=0.1.0 <0.2.0`。既有安装包的原生能力取决于其构建内容。正式构建对第三方包的公开 Web runtime 门禁保持关闭；`zero.*` 官方包另按宿主的发布者信任表逐包判定，见[运行时门禁](#运行时门禁)。macOS debug 可显式设置 `ZERO_PLUGIN_WEB_DEV=1` 验证开发包。公开支持窗口须待原生验收后确认。
 
 ## 版本与文件
 
@@ -64,7 +64,18 @@ node scripts/validate-plugin-protocol.mjs tests/fixtures/plugin-protocol/example
 
 兼容性检查、市场版本选择、后台事件和包检查都按包判定。宿主能力快照多了 `officialRuntimeEnabled` 字段，表示这道门禁在当前构建是否对至少一个身份生效；信任表为空时它为 `false`；信任表登记发布者后为 `true`，但包的字节仍须带有该发布者的签名。公开运行时没有因此打开。验证见[门禁记录](../../openspec/changes/enable-core-market-tools/evidence/official-runtime-gate-2026-12-20.md)。
 
-宿主公钥信任表为 `src-tauri/plugin-publishers.json`，当前登记了维护者的发布者公钥（`watson-ed25519-2026`，授权五个官方身份），但尚无官方签名包，官方市场包仍不能安装；这里不得放私钥或测试公钥充当真实发布者。本地导入应把版本化 envelope 保存为 `<完整包文件名>.signature.json` 放在 `.zplugin` 旁边，最多16KiB；市场安装直接使用条目中的同格式 `publisherSignature`。File 引擎的签名、批准表和资源测量独立保持。
+宿主公钥信任表为 `src-tauri/plugin-publishers.json`，当前登记了维护者的发布者公钥（`watson-ed25519-2026`，授权五个官方身份），但尚无官方签名包，官方市场包仍不能安装；这里不得放私钥或测试公钥充当真实发布者。条目可以用可选的 `hostReleases: true` 另行授予宿主发行权，这与插件身份授权彼此独立，见[宿主升级预检查](#宿主升级预检查)；当前没有条目设置它。本地导入应把版本化 envelope 保存为 `<完整包文件名>.signature.json` 放在 `.zplugin` 旁边，最多16KiB；市场安装直接使用条目中的同格式 `publisherSignature`。File 引擎的签名、批准表和资源测量独立保持。
+
+## 宿主升级预检查
+
+2026-12-28，升级前预检查进入源码，对应[任务 1.1–1.3](../../openspec/changes/enable-zero-host-updates/tasks.md)，验证与未验收项见[验证记录](../../openspec/changes/enable-zero-host-updates/verification.md)。它只回答一个问题：换到某个目标构建后，已安装的哪些包还能用。这一步不联网、不下载、不安装，也不改动插件记录；接入 Tauri updater 与安装属于后续任务。
+
+- **目标构建清单**：一份 JSON 描述一个构建向插件提供什么：`version`、`buildId`、`platform`、`arch`、`profile`、`apiVersion`、`runtime{public,official}`、`capabilities`、`notes{zh,en}`，签名后另有 `keyId` 与 `signature`。打包时由构建自己报出这些事实，能力规则只存在于 Rust 的 `providers::implemented_capabilities`，见[打包说明](../packaging.md#本机打包)。签名载荷与插件包同风格：域 `zero.host-build-manifest\0`、u32-BE 版本、长度前缀字段、能力逐项，不签 JSON 序列化；`buildId` 是载荷的 SHA-256，所以版本相同而能力不同的构建不会共用标识。Rust 与 Node 两端以[共享夹具](../../tests/fixtures/plugin-publisher/host-build-wire-v1.json)比对载荷字节。
+- **信任**：只有信任表里显式标了 `hostReleases: true` 的发布者能签宿主清单，插件身份授权不包含宿主发行权。现有条目没有这个标记，因此当前任何清单都无法通过验证。签名是单独的一步：`pnpm host:build sign <host-build.json> --key-id <id> --private-key-file <pem>` 输出 `<文件>.signed.json`，私钥仍由维护者在仓库外保管。
+- **绑定**：验签之后还必须与当前宿主的平台、架构和配置一致，并且版本更高。配置由 Cargo feature 推导。任何一项不符都是拒绝（`target.platform`、`target.arch`、`target.profile`、`target.notNewer`），不会退回用当前环境的能力去代替目标构建；清单无效、摘要不符、密钥未授权和签名无效分别是 `target.manifest`、`target.build`、`target.key`、`target.signature`。
+- **报告**：`plugins::host_upgrade::upgrade_report` 用 P1 的同一个选择器对目标构建重算，逐包给出 `compatible`、`needsUpdate`（带 `candidateVersion`）、`noCompatible` 或 `unknown`，并标明市场数据是 `fresh`、`stale` 还是 `unavailable`。缺少某包的发行记录时该包为 `unknown`，不猜测。内置静态工具随宿主一起替换，不列入。目标未通过验证时全部为 `unknown`。
+- **界面与确认**：扩展管理页顶部的「Zero 更新」区展示变更与逐插件影响。「继续」只在目标已验证时可用，并且只记录对这份报告（`targetVersion/buildId/registryRevision`）的确认；注册表变化后确认即失效（`hostUpgrade.stale`）。同意升级宿主不等于同意任何插件更新。`get_host_upgrade_report`、`confirm_host_upgrade`、`cancel_host_upgrade` 只允许 `main` 窗口调用。
+- **来源**：正式构建目前没有目标构建的来源，报告命令返回空。接入 updater 的发行源之前，只有 debug 构建可以用 `ZERO_DEV_HOST_BUILD=<已签名清单路径>` 预览。
 
 ## 钉图与文字识别
 

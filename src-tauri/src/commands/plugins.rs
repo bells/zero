@@ -34,7 +34,8 @@ use crate::plugins::registry::PluginRegistryState;
 
 use crate::plugins::updates::{self, checks::UpdateChecks};
 
-fn management(label: &str) -> Result<(), String> {
+/// Only the management window may change update preferences or submit work.
+pub(super) fn management(label: &str) -> Result<(), String> {
     if label != "main" {
         return Err("caller.denied".into());
     }
@@ -588,7 +589,7 @@ pub async fn restore_bundled_plugins(
     .await
 }
 
-async fn run_plugin_worker<T: Send + 'static>(
+pub(super) async fn run_plugin_worker<T: Send + 'static>(
     app: tauri::AppHandle,
     operation: impl FnOnce(&tauri::AppHandle) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {

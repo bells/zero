@@ -33,6 +33,9 @@ struct PublisherConfig {
     key_id: String,
     public_key: String,
     allowed_plugin_ids: Vec<String>,
+    /// Opt-in: authority over plugin identities never implies authority over host builds.
+    #[serde(default)]
+    host_releases: bool,
 }
 
 #[derive(Deserialize)]
@@ -76,6 +79,43 @@ pub fn has_trusted_publishers() -> bool {
 pub fn parse_trusted_publishers(
     json: &str,
 ) -> Result<Vec<TrustedPublisher>, PublisherVerificationError> {
+    Ok(parse_publishers(json)?
+        .into_iter()
+        .map(|publisher| publisher.trusted)
+        .collect())
+}
+
+/// A public key the host trust table explicitly allows to describe host builds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostReleasePublisher {
+    pub key_id: String,
+    pub public_key: [u8; 32],
+}
+
+pub fn host_release_publishers(
+    json: &str,
+) -> Result<Vec<HostReleasePublisher>, PublisherVerificationError> {
+    Ok(parse_publishers(json)?
+        .into_iter()
+        .filter(|publisher| publisher.host_releases)
+        .map(|publisher| HostReleasePublisher {
+            key_id: publisher.trusted.key_id,
+            public_key: publisher.trusted.public_key,
+        })
+        .collect())
+}
+
+pub fn trusted_host_release_publishers(
+) -> Result<Vec<HostReleasePublisher>, PublisherVerificationError> {
+    host_release_publishers(include_str!("../../plugin-publishers.json"))
+}
+
+struct ParsedPublisher {
+    trusted: TrustedPublisher,
+    host_releases: bool,
+}
+
+fn parse_publishers(json: &str) -> Result<Vec<ParsedPublisher>, PublisherVerificationError> {
     let config: TrustConfig = serde_json::from_str(json)
         .map_err(|_| PublisherVerificationError::InvalidTrustConfiguration)?;
     if config.schema_version != 1 || config.publishers.len() > 32 {
@@ -113,10 +153,13 @@ pub fn parse_trusted_publishers(
             if key.is_weak() {
                 return Err(invalid());
             }
-            Ok(TrustedPublisher {
-                key_id: publisher.key_id,
-                public_key,
-                allowed_plugin_ids: publisher.allowed_plugin_ids,
+            Ok(ParsedPublisher {
+                trusted: TrustedPublisher {
+                    key_id: publisher.key_id,
+                    public_key,
+                    allowed_plugin_ids: publisher.allowed_plugin_ids,
+                },
+                host_releases: publisher.host_releases,
             })
         })
         .collect()

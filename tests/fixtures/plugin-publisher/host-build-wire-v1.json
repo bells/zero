@@ -1,0 +1,46 @@
+{
+  "notice": "Public synthetic cross-language fixture for the host build manifest. Seed is public test data; never authorize a release with this key.",
+  "payloadHex": "7a65726f2e686f73742d6275696c642d6d616e6966657374000000000100000005302e322e30000000056d61636f73000000076161726368363400000004636f726500000005312e302e3000000015e58d87e7baa7e9a284e6a380e69fa5e79baee6a087000000105072652d636865636b2074617267657402000000020000000e73746f726167652e706c7567696e00000005312e312e300000000e73637265656e2e6361707475726500000005312e312e30",
+  "manifest": {
+    "schemaVersion": 1,
+    "version": "0.2.0",
+    "buildId": "a5f36f916fd50254c935781567b1bcf31983c5be1a9475b251610f0c87561011",
+    "platform": "macos",
+    "arch": "aarch64",
+    "profile": "core",
+    "apiVersion": "1.0.0",
+    "runtime": {
+      "public": false,
+      "official": true
+    },
+    "capabilities": [
+      {
+        "id": "storage.plugin",
+        "version": "1.1.0"
+      },
+      {
+        "id": "screen.capture",
+        "version": "1.1.0"
+      }
+    ],
+    "notes": {
+      "zh": "升级预检查目标",
+      "en": "Pre-check target"
+    },
+    "keyId": "synthetic-only",
+    "signature": "lCaaKVAFxwpBgZkpxm8lXYhz4igsX/TP3NfzNgMnH53NZQnitksuCDV0PEcFY5ZCt/ksRXlajsSyPnxPs49jDQ=="
+  },
+  "trust": {
+    "schemaVersion": 1,
+    "publishers": [
+      {
+        "keyId": "synthetic-only",
+        "publicKey": "GX9rI+FshTLGq8g4+s1ep4m+DHaykgM0A5v6iz02jWE=",
+        "allowedPluginIds": [
+          "zero.fixture"
+        ],
+        "hostReleases": true
+      }
+    ]
+  }
+}

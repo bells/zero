@@ -8,6 +8,16 @@ GitHub Actions uses the same builder in one job per tool. The explicit developme
 
 Use the repository's locked Node 24 / pnpm 10.33 toolchain. Install dependencies with `pnpm install --frozen-lockfile` before building. The builder never installs dependencies or executes a plugin's Vite/PostCSS config, package scripts or environment files.
 
+A trust table entry may add `"hostReleases": true`. That flag is the only way a publisher key may describe a host build; authority over plugin identities never implies it, and the flag must be a boolean. `node scripts/host-build-manifest.mjs` (also `pnpm host:build`) uses it for the host build manifest, which says what one Zero build offers to plugins:
+
+```sh
+node scripts/host-build-manifest.mjs create --profile core --output build/host-build/core/host-build.json
+node scripts/host-build-manifest.mjs sign build/host-build/core/host-build.json --key-id <id> --private-key-file <pem> [--trust-config <public-json>] [--notes-file <json>]
+node scripts/host-build-manifest.mjs verify build/host-build/core/host-build.json.signed.json [--trust-config <public-json>]
+```
+
+`create` runs the Rust example `host_capabilities` with the profile's own features and target and writes an unsigned manifest; `pnpm package:desktop` does the same after a build. `sign` reads a private key only when invoked explicitly and writes `<file>.signed.json` beside a copy of the input; release notes given with `--notes-file` are signed content. Rust `plugins/host_upgrade.rs` is the authority for the versioned, length-prefixed wire format, and both sides check the shared fixture `tests/fixtures/plugin-publisher/host-build-wire-v1.json`. See [the protocol status](../../docs/plugins/protocol-v1.md#宿主升级预检查).
+
 ```sh
 node scripts/plugin-packages/build.mjs build /absolute/tool-root /absolute/public-sdk-root /absolute/output
 node scripts/plugin-packages/build.mjs check /absolute/output/example.tool-1.0.0.zplugin

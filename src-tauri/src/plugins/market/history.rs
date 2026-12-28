@@ -185,6 +185,7 @@ pub(super) async fn load(
         ));
     }
     let mut selections = Vec::new();
+    let mut releases = HashMap::new();
     if let Some(hash) = &market.history_sha256 {
         if source != DEFAULT_PLUGIN_MARKET_URL {
             return Err(market_error("preview cannot supply official history"));
@@ -217,6 +218,7 @@ pub(super) async fn load(
             })
             .await
             .map_err(|_| market_error("history verification worker failed"))??;
+            releases.insert(shard.plugin_id.clone(), shard.releases.clone());
             selections.push(project(
                 &mut market,
                 shard,
@@ -236,6 +238,7 @@ pub(super) async fn load(
         catalog: market.catalog,
         entries: market.plugins,
         selections,
+        releases,
         stale: false,
     })
 }

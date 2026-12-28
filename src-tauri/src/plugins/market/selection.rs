@@ -6,9 +6,9 @@ use crate::plugins::{
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct Release {
+pub(in crate::plugins) struct Release {
     pub manifest: PluginManifestV2,
     pub tag: String,
     pub sha256: String,
@@ -20,7 +20,7 @@ pub(super) struct Release {
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
-pub(super) enum Channel {
+pub(in crate::plugins) enum Channel {
     Stable,
     Beta,
 }
@@ -60,7 +60,7 @@ pub struct VersionSelection {
     pub issues: Vec<VersionIssue>,
 }
 
-fn issues(
+pub(in crate::plugins) fn issues(
     m: &PluginManifestV2,
     build: &PluginHostCapabilities,
     platform: &str,
@@ -113,7 +113,7 @@ fn issues(
 }
 
 // Explain the highest listed stable version, even when an older fix is compatible.
-pub(super) fn select<'a>(
+pub(in crate::plugins) fn select<'a>(
     id: &str,
     installed: Option<&str>,
     releases: &'a [Release],

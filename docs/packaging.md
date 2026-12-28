@@ -28,6 +28,8 @@ pnpm package:desktop --profile standard --target aarch64-apple-darwin --ci
 
 每组包含安装包、sizes.json、sizes.md、SHA256SUMS.txt。比较同平台/同架构/同格式安装包；bytes 是下载文件原始字节，MiB 为 bytes/1048576。installedAppBytes 单列 macOS .app 的文件内容体积。Windows 不把安装器体积误当安装后体积。
 
+构建成功后，脚本用同一组 Cargo 特性和 target 再运行一次 Rust 示例 `host_capabilities`，把构建自报的宿主版本、平台、架构、配置、API 版本和能力表写成 `build/host-build/<profile>/host-build.json`（debug 在 `build/host-build/debug/<profile>/`），并把构建标识与这一步的耗时写进 sizes.md。这一步多一次示例的编译和链接，不在安装包里，也不属于发行资产。清单回答的是“这个构建向插件提供什么”，供宿主的升级预检查使用；能力规则只存在于 Rust 一侧，脚本只做核对。清单此时未签名，签名是单独一步：`pnpm host:build sign <清单> --key-id <id> --private-key-file <pem>` 要求该公钥在信任表里显式标了 `hostReleases: true`，输出 `<清单>.signed.json`。目前没有条目设置这个标记，正式构建也还没有读取目标构建的来源，见[宿主升级预检查](plugins/protocol-v1.md#宿主升级预检查)。
+
 ## GitHub Actions 下载
 
 1. 在 Actions 中选择 **Package Zero**，点击 **Run workflow**，profile 选 both/core/standard。

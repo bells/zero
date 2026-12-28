@@ -105,6 +105,15 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Friendly name for the condition an incompatibility is about. */
+export function issueCondition(condition: string, zh: boolean): string {
+  return condition === "engines.zero" ? "Zero"
+    : condition === "engines.api" ? "API"
+    : condition === "platforms" ? (zh ? "平台" : "platform")
+    : condition === "runtime" ? (zh ? "运行环境" : "runtime")
+    : condition;
+}
+
 export function versionSummary(selection: PluginVersionSelection | undefined, language: ResolvedLanguage): string {
   if (!selection) return "";
   const zh = language === "zh-CN";
@@ -119,11 +128,7 @@ export function versionSummary(selection: PluginVersionSelection | undefined, la
     lines.push(zh ? "暂无兼容更新" : "No compatible update");
   }
   for (const { condition, code, required, actual } of issues) {
-    const label = condition === "engines.zero" ? "Zero"
-      : condition === "engines.api" ? "API"
-      : condition === "platforms" ? (zh ? "平台" : "platform")
-      : condition === "runtime" ? (zh ? "运行环境" : "runtime")
-      : condition;
+    const label = issueCondition(condition, zh);
     const value = actual ?? (code === "runtime.unsupported"
       ? (zh ? "未启用" : "disabled") : (zh ? "缺少此能力" : "missing"));
     lines.push(zh

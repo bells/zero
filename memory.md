@@ -1,5 +1,15 @@
 # Zero Memory
 
+## 2026-12-28 源码增量
+
+- 宿主升级的只读预检查入源码（P4 任务 1.1–1.3）：目标构建清单 → 验签并绑定平台、架构、配置和更高版本 → 用 P1 的同一个选择器对目标构建重算 → 逐包给出兼容、需更新、暂无兼容版本或未知。入口 `src-tauri/src/plugins/host_upgrade.rs`，前端 `src/core/pluginHost/{hostUpgrade.ts,useHostUpgrade.ts,HostUpgradePanel.tsx}`；记录见 [预检查验证记录](openspec/changes/enable-zero-host-updates/verification.md)。
+- 宿主发行权与插件身份授权彼此独立：信任表条目要显式写 `hostReleases: true` 才能签宿主清单。维护者条目尚未加，所以当前没有清单能通过验证，界面只会出现「无法验证」路径。签名是独立步骤（`pnpm host:build sign`），私钥在仓库外。
+- 目标构建清单由 Rust 示例 `host_capabilities` 自报，能力规则只在 `providers::implemented_capabilities`；`buildId` 是签名载荷的 SHA-256，不是版本号。`package:desktop` 把未签名清单写到 `build/host-build/`，不进安装包。Rust 与 Node 用共享夹具比对载荷字节。
+- 确认只记录 `{targetVersion, buildId, registryRevision}`，注册表变化即 `hostUpgrade.stale`；同意升级宿主不等于同意插件更新。三个命令仅 `main` 窗口可用。目标未通过验证时全部插件为未知，不能继续，也不拿当前环境的能力代替目标构建。
+- 正式构建没有目标来源，报告命令返回空；debug 用 `ZERO_DEV_HOST_BUILD=<已签名清单的绝对路径>` 预览。不联网、不下载、不安装，Tauri updater 未引入，任务 2.1–2.4 未开始。
+- 未验收：真实桌面流程（自动化工具没有辅助功能权限，界面走查是浏览器加模拟 IPC）、已验证目标的原生路径（待维护者加 `hostReleases` 并签一份清单）、Windows。
+- OpenSpec 为 48 个活跃变更、1458 项任务、235 项未勾选。
+
 ## 2026-12-14 源码增量（12-20 复核）
 
 - P3 第 5 节的机制层入源码：standard 预装种子、显式恢复、旧静态记录迁移与故障恢复。入口 `src-tauri/src/plugins/preinstall.rs`，前端 `src/core/pluginHost/` 的恢复区，组装命令 `pnpm package:preinstall`；记录见 [预装种子记录](openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)。任务 5.2–5.4 已勾选，5.1 与 5.5 开放。
@@ -13,7 +23,7 @@
 
 ## 2026-12-13 源码增量
 
-- 桌面主线是官方插件计划，决策与顺序见 [ADR 0003](docs/adr/0003-host-upgrades-and-preinstalled-plugins.md)：P1 独立版本化与 P2 更新生命周期已落入源码，P3 五工具迁移为独立包进行中，P4 宿主自升级与 P5 签名、发行、真机验收未开始。
+- 桌面主线是官方插件计划，决策与顺序见 [ADR 0003](docs/adr/0003-host-upgrades-and-preinstalled-plugins.md)：P1 独立版本化与 P2 更新生命周期已落入源码，P3 五工具迁移为独立包进行中，P4 的只读预检查见 2026-12-28，P5 签名、发行、真机验收未开始。
 - 源码入口：版本选择 `src-tauri/src/plugins/market/{history,selection}.rs`，更新事务 `src-tauri/src/plugins/updates/`，前端 `src/core/pluginHost/pluginUpdates.ts`，单工具发行 CLI `pnpm plugin`（`scripts/plugin-packages/`）。五个工具都有 `src/plugins/<tool>/package/` 独立包源码，与内置静态模块并存，托盘/主窗口仍渲染静态模块。
 - 发行门禁仍未打开：`src-tauri/plugin-publishers.json` 已登记维护者公钥但尚无官方签名包、`PUBLIC_WEB_RUNTIME_ENABLED = false`、GitHub 无 Release、`market.json` 无可安装条目。源码完成不等于发行批准。
 - 电源读取：`PowerReader::read()` 在槽位被占时立即返回 unknown，只用于轮询和 SDK 快照；准入与条件更新这类必须在返回前生效的决策用 `read_fresh()`，在有界时间内等自己的读数。读取器忙不等于读数未知。
@@ -27,7 +37,7 @@
 - 维护者确认 Spring L-n 首版限定 n=1–27，避免 7.0.10 参考实现的大偏移非递增行为。SQL 实库、Safari/iPhone 与自动化状态分别见 [实施记录](openspec/changes/add-web-everyday-tools/evidence/implementation.md)。macOS 27.2 / Safari 27.2 已完成八工具原生代表性验收，真实 iPhone 仍待完成。下方旧数量保留历史日期。
 
 
-更新：**2026-12-20**，源码核对基线 `816cd07`，另有未提交的预装打包路径改动。这里保留当前工作地图与稳定决策，不堆叠旧测试数字或提交状态。完整来源、任务数量和历史验收链接见 [项目全景](docs/project-overview.md)；协作要求见 [AGENTS.md](AGENTS.md)。
+更新：**2026-12-28**，源码核对基线 `f74cb1e`，另有未提交的宿主升级预检查改动。这里保留当前工作地图与稳定决策，不堆叠旧测试数字或提交状态。完整来源、任务数量和历史验收链接见 [项目全景](docs/project-overview.md)；协作要求见 [AGENTS.md](AGENTS.md)。
 
 ## 产品方向
 

@@ -5,6 +5,7 @@ pub mod bing_wallpaper;
 pub mod caffeine;
 #[cfg(feature = "file-tool")]
 pub mod file;
+pub mod host_upgrade;
 pub mod plugins;
 #[cfg(feature = "bundled-tools")]
 pub mod quick_launcher;

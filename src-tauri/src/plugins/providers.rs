@@ -79,3 +79,14 @@ pub fn plugin_host_capabilities() -> PluginHostCapabilities {
         capabilities: implemented_capabilities(),
     }
 }
+
+/// The packaging profile that owns this build's Cargo features. Features are
+/// the only channel through which the build profile reaches Rust.
+pub fn build_profile() -> Option<&'static str> {
+    match (cfg!(feature = "bundled-tools"), cfg!(feature = "file-tool")) {
+        (false, false) => Some("core"),
+        (true, false) => Some("standard"),
+        (true, true) => Some("full"),
+        _ => None,
+    }
+}

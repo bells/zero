@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolveBuildProfile } from './build-profile.mjs';
+import { writeHostBuildManifest } from './host-build-manifest.mjs';
 import { bundledPreinstallDir, checkPreinstallForBuild, preinstallResource, verifyBundledPreinstall } from './preinstall-bundle.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -61,11 +62,21 @@ const result = spawnSync(process.execPath, [pnpmCli, ...buildArgs], {
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
 
+const platform = process.platform === 'darwin' ? 'macos' : process.platform;
+const arch = target?.split('-')[0] ?? process.arch;
+// The build describes itself with the same features and target. Kept outside
+// build/packages so the release asset list is unchanged; signing is separate.
+const hostBuildStarted = Date.now();
+const hostBuild = await writeHostBuildManifest({
+  profile: profile.name, version, arch, debug, target, targetDir,
+  output: path.join(root, 'build', 'host-build', ...(debug ? ['debug'] : []), profile.name, 'host-build.json'),
+});
+const hostBuildSeconds = ((Date.now() - hostBuildStarted) / 1000).toFixed(0);
+
 const bundleRoot = path.join(targetDir, ...(target ? [target] : []), debug ? 'debug' : 'release', 'bundle');
 const files = fs.readdirSync(bundleRoot, { recursive: true }).map(file => path.join(bundleRoot, file))
   .filter(file => fs.statSync(file).isFile() && /\.(dmg|msi|exe)$/.test(file) && fs.statSync(file).mtimeMs >= startedAt - 1000);
 if (!files.length) throw new Error(`No installers found in ${bundleRoot}`);
-const platform = process.platform === 'darwin' ? 'macos' : process.platform;
 // Compared before the previous output is replaced: a bundle without the
 // verified packages is not an installer to hand to anyone.
 let shipped = null;
@@ -77,7 +88,6 @@ if (preinstall) {
 }
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
-const arch = target?.split('-')[0] ?? process.arch;
 const assets = files.map(file => {
   const extension = path.extname(file);
   const kind = path.basename(path.dirname(file));
@@ -104,6 +114,7 @@ fs.writeFileSync(path.join(output, 'SHA256SUMS.txt'), assets.map(a => `${a.sha25
 const summary = `Zero v${version} / ${profile.name} / ${platform} ${arch}\n\n| Installer | Bytes | MiB |\n| --- | ---: | ---: |\n` +
   assets.map(a => `| ${a.name} | ${a.bytes} | ${(a.bytes / 1048576).toFixed(2)} |\n`).join('') +
   (installedAppBytes === null ? '' : `\nInstalled .app: ${(installedAppBytes / 1048576).toFixed(2)} MiB (${installedAppBytes} bytes).\n`) +
+  `\nHost build manifest: ${hostBuild.buildId} (${hostBuild.capabilities.length} capabilities, ${hostBuildSeconds} s).\n` +
   (preinstall ? `\nPreinstall: ${preinstall.packages.map(p => `${p.pluginId} ${p.version}`).join(', ')} (${shipped.verified ? `compared inside the .app, ${shipped.files} files` : shipped.reason}).\n` : '');
 fs.writeFileSync(path.join(output, 'sizes.md'), summary);
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);

@@ -1,5 +1,19 @@
 # Zero 项目全景与维护地图
 
+## 当前源码增量（2026-12-28）
+
+宿主升级的只读预检查进入源码，对应 P4 的任务 1.1–1.3，详见[验证记录](../openspec/changes/enable-zero-host-updates/verification.md)。它只回答一个问题：换到某个目标构建后，已安装的哪些包还能用。
+
+- **目标构建清单**：构建自己报出版本、平台、架构、配置、API 版本、运行时门禁和能力表。Rust 示例 `host_capabilities` 是唯一来源，`pnpm package:desktop` 构建后写出未签名的 `build/host-build/<profile>/host-build.json`，不进安装包。`buildId` 是签名载荷的 SHA-256，版本相同而能力不同的构建不会共用标识；Rust 与 Node 以共享夹具比对载荷字节。
+- **信任**：信任表条目可以用 `hostReleases: true` 授予宿主发行权，与插件身份授权彼此独立。维护者的条目没有加这个标记，所以当前任何清单都无法通过验证；签名需要维护者的私钥，本轮没有签任何清单。
+- **报告**：`plugins::host_upgrade` 验签，并把目标绑定到当前平台、架构、配置和更高的版本，再用 P1 的同一个选择器对目标构建重算，逐包给出兼容、需更新、暂无兼容版本或未知，并标明市场数据状态。目标未通过验证时全部为未知，不能继续。
+- **界面**：扩展管理页「插件更新」上方的「Zero 更新」区。「继续」只在目标已验证时可用，只记录对这一份报告的确认，注册表变化后失效；没有下载或安装代码。
+- **边界**：不联网、不下载、不安装。正式构建没有目标构建的来源，报告命令返回空；Tauri updater 未引入。debug 构建可以用 `ZERO_DEV_HOST_BUILD` 预览一份已签名清单。
+
+源码入口：`src-tauri/src/plugins/host_upgrade.rs`、`src-tauri/src/commands/host_upgrade.rs`、`src-tauri/examples/host_capabilities.rs`、`scripts/host-build-manifest.mjs`，前端 `src/core/pluginHost/{hostUpgrade.ts,useHostUpgrade.ts,HostUpgradePanel.tsx}`。
+
+验证：默认特性 `cargo test --locked --no-fail-fast` 748 通过、0 失败、3 忽略，首次并行运行有一个与改动无关的定时子进程测试超时，定向与串行复跑通过；core 形态 lib 314 通过；`pnpm test` 868 通过；`pnpm build`、体积图检查和 core debug 打包通过。界面只做了浏览器加模拟 IPC 的走查，真实桌面流程没有查看：自动化工具没有辅助功能权限，已验证目标的原生路径还需要维护者加 `hostReleases` 并签一份清单。Windows 未验收。
+
 ## 当前源码增量（2026-12-20）
 
 Snap 独立包的钉图与文字识别进入源码，任务 4.5 的 macOS 部分有了真实进程证据，详见[钉图与 OCR 记录](../openspec/changes/enable-core-market-tools/evidence/snap-pin-ocr-2026-12-20.md)。钉图是导出动作 `pin`：复用单次租约与原始 PNG 上传，宿主在自己的无边框置顶窗口 `plugin-pin-*` 中显示，窗口只能读取自己的像素，拖拽与关闭是仅有的两个放行命令。文字识别是宿主作业：从保留的原图裁剪后交给 Vision，每个视图一个作业，包用普通请求轮询；`screen.capture` 能力升为 1.1.0。core 的 `screen-capture` 特性因此带入 macOS Vision。Windows 没有包的识别提供方，包在 Windows 仍只调用系统截图入口。
@@ -25,7 +39,7 @@ P3 第 5 节的机制层进入源码：standard 预装种子、显式恢复意�
 | P1 | 独立版本、最高兼容版本选择、发行 CLI | `enable-independent-plugin-versioning` | 8 / 8 | 完成，有隔离演练记录 |
 | P2 | 检查提醒、权限审批、更新事务、回滚、紧急禁用 | `enable-plugin-update-lifecycle` | 11 / 12 | 源码完成；3.3 正式安装包真机验收未做 |
 | P3 | 五工具迁移为独立包，standard 预装 | `enable-core-market-tools` | 9 / 38 | 进行中，见上 |
-| P4 | 宿主自升级与升级前兼容报告 | `enable-zero-host-updates` | 0 / 7 | 未开始，未引入 Tauri updater |
+| P4 | 宿主自升级与升级前兼容报告 | `enable-zero-host-updates` | 3 / 7 | 只读预检查在源码；安装与复核未开始，未引入 Tauri updater |
 | P5 | 签名、发行、macOS/Windows 真机 | 分散在上述变更的发行与设备任务 | — | 未开始 |
 
 源码入口：版本选择与历史索引在 `src-tauri/src/plugins/market/{history,selection}.rs`，更新事务在 `src-tauri/src/plugins/updates/`，前端为 `src/core/pluginHost/{pluginUpdates.ts,usePluginUpdates.ts,PluginUpdatePanel.tsx}`，单工具发行 CLI 为 `pnpm plugin`（`scripts/plugin-packages/`）。官网 `/plugins/`、`/en/plugins/` 与桌面共用 `market.json` 目录。
@@ -209,7 +223,7 @@ Snap 默认 macOS `Option+A` / Windows `Alt+A`，截图 OCR 默认未绑定，�
 
 ## OpenSpec 当前快照
 
-2026-12-20 按 `openspec/changes/*/tasks.md` 文本统计：**48 个活跃变更，1458 项任务，其中 238 项未勾选**；主规范仍为 `main-window-shell`、`caffeine-duration` 两项。数量是任务账本，不是产品完成度或缺陷数。已实现能力大量保留在未归档 delta 中；2026-12-14 按[预装种子记录](../openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)勾选了该变更的 5.2–5.4，未同步或归档。
+2026-12-28 按 `openspec/changes/*/tasks.md` 文本统计：**48 个活跃变更，1458 项任务，其中 235 项未勾选**；主规范仍为 `main-window-shell`、`caffeine-duration` 两项。数量是任务账本，不是产品完成度或缺陷数。已实现能力大量保留在未归档 delta 中；2026-12-14 按[预装种子记录](../openspec/changes/enable-core-market-tools/evidence/preinstall-seed-2026-12-14.md)勾选了该变更的 5.2–5.4，2026-12-28 按[预检查验证记录](../openspec/changes/enable-zero-host-updates/verification.md)勾选了 `enable-zero-host-updates` 的 1.1–1.3，均未同步或归档。
 
 | 变更 | 已勾选 / 总任务 |
 | --- | --- |
@@ -230,7 +244,7 @@ Snap 默认 macOS `Option+A` / Windows `Alt+A`，截图 OCR 默认未绑定，�
 | [enable-core-market-tools](../openspec/changes/enable-core-market-tools/tasks.md) | 9 / 38 |
 | [enable-independent-plugin-versioning](../openspec/changes/enable-independent-plugin-versioning/tasks.md) | 8 / 8 |
 | [enable-plugin-update-lifecycle](../openspec/changes/enable-plugin-update-lifecycle/tasks.md) | 11 / 12 |
-| [enable-zero-host-updates](../openspec/changes/enable-zero-host-updates/tasks.md) | 0 / 7 |
+| [enable-zero-host-updates](../openspec/changes/enable-zero-host-updates/tasks.md) | 3 / 7 |
 | [enhance-snap-and-share-offline-ocr](../openspec/changes/enhance-snap-and-share-offline-ocr/tasks.md) | 19 / 34 |
 | [enhance-snap-annotation-editing](../openspec/changes/enhance-snap-annotation-editing/tasks.md) | 36 / 42 |
 | [enhance-zero-snap-smart-selection](../openspec/changes/enhance-zero-snap-smart-selection/tasks.md) | 44 / 50 |

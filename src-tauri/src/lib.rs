@@ -227,6 +227,7 @@ pub fn run() {
     let app = builder
         .manage(market)
         .manage(checks)
+        .manage(plugins::host_upgrade::HostUpgradeState::default())
         .manage(services::status_bar::StatusBarState::default())
         .manage(services::tray_panel::TrayPanelState::default())
         .manage(services::popover::PopoverState::default())
@@ -361,6 +362,9 @@ pub fn run() {
             commands::plugins::get_plugin_updates,
             commands::plugins::set_plugin_update_preference,
             commands::plugins::update_plugins,
+            commands::host_upgrade::get_host_upgrade_report,
+            commands::host_upgrade::confirm_host_upgrade,
+            commands::host_upgrade::cancel_host_upgrade,
             commands::plugins::list_market_plugins,
             commands::plugins::list_plugins,
             commands::plugins::get_plugin_registry_snapshot,

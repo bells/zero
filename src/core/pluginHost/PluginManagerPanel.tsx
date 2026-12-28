@@ -8,6 +8,9 @@ import type {
   PluginRecord,
 } from "./contracts";
 import { pluginHostService } from "./pluginHostService";
+import { HostUpgradePanel } from "./HostUpgradePanel";
+import { hostUpgradeService, useHostUpgrade } from "./useHostUpgrade";
+import type { HostUpgradeConfirmation } from "./hostUpgrade";
 import { versionSummary } from "./pluginMarketModel";
 import { PluginUpdatePanel, type LocalUpdate } from "./PluginUpdatePanel";
 import { usePluginMarket } from "./usePluginMarket";
@@ -33,6 +36,9 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
   const hasBundledTools = import.meta.env.VITE_ZERO_HAS_BUNDLED_TOOLS;
   const updates = pluginHost.updates.state;
   const market = usePluginMarket(updates?.checks.market);
+  const hostUpgrade = useHostUpgrade();
+  // Cancelled for one target build; a different offer is shown again.
+  const [hostUpgradeDismissed, setHostUpgradeDismissed] = useState<string | null>(null);
   const [localUpdate, setLocalUpdate] = useState<LocalUpdate | null>(null);
   const selections = new Map(market.selections.map(item => [item.pluginId, item]));
   const preinstall = pluginHost.preinstall;
@@ -57,9 +63,44 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
     pluginHost.updates.error,
     pluginHost.preinstallError,
     preinstall?.error,
+    hostUpgrade.error,
     market.error,
     validationReport?.valid === false ? validationSummary(validationReport) : null,
   ].filter((message): message is string => Boolean(message));
+
+  async function continueHostUpgrade(input: HostUpgradeConfirmation) {
+    setIsWorking(true);
+    setStatus(null);
+    try {
+      // Records agreement with this report only; the report is re-read from the host.
+      await hostUpgradeService.confirm(input);
+      setStatus({ key: "extensions.status.hostUpgradeConfirmed", tone: "success" });
+    } catch (error) {
+      // Only a changed report is "stale"; an unverifiable or vanished target is an ordinary failure.
+      setStatus(String(error).includes("hostUpgrade.stale")
+        ? { key: "extensions.status.hostUpgradeStale", tone: "error" }
+        : { key: "extensions.status.lifecycleFailed", detail: String(error), tone: "error" });
+    } finally {
+      setIsWorking(false);
+      await hostUpgrade.reload();
+    }
+  }
+
+  async function cancelHostUpgrade() {
+    setIsWorking(true);
+    setStatus(null);
+    const dismissed = hostUpgrade.state?.buildId ?? null;
+    try {
+      await hostUpgradeService.cancel();
+      setHostUpgradeDismissed(dismissed);
+      setStatus({ key: "extensions.status.hostUpgradeCancelled", tone: "info" });
+    } catch (error) {
+      setStatus({ key: "extensions.status.lifecycleFailed", detail: String(error), tone: "error" });
+    } finally {
+      setIsWorking(false);
+      await hostUpgrade.reload();
+    }
+  }
 
   async function refreshMarket() {
     setStatus(null);
@@ -193,6 +234,14 @@ export function PluginManagerPanel({ pluginHost, t, language = "zh-CN" }: Plugin
 
   return (
     <div className="preferences-extension-sections">
+      {hostUpgrade.state && hostUpgrade.state.buildId !== hostUpgradeDismissed && <HostUpgradePanel
+        report={hostUpgrade.state}
+        zh={language === "zh-CN"}
+        title={toolTitle}
+        working={isWorking}
+        onContinue={input => void continueHostUpgrade(input)}
+        onCancel={() => void cancelHostUpgrade()}
+      />}
       <PluginUpdatePanel host={pluginHost} zh={language === "zh-CN"} local={localUpdate} clearLocal={() => setLocalUpdate(null)} working={isWorking} setWorking={setIsWorking} />
       <ExtensionSection
         id={preferencesSettingFocusTargetId("extensions.market")}
