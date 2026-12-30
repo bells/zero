@@ -1,12 +1,16 @@
 # Zero Project Context
 
+## 当前源码增量（2026-12-30）
+
+维护者用真实密钥签出了四个官方候选包和一份仅供预览的宿主构建清单，公开验证全部通过，详见[验证记录](changes/enable-zero-host-updates/verification.md)。源码改动只有一处：信任表条目 `watson-ed25519-2026` 加上 `hostReleases: true`。签名产物在仓库外，未发布，`releaseApproved` 仍为 false，官方市场包仍不能安装。真机走查用隔离的 `pnpm dev:plugins` 启动，维护者确认扩展管理页显示「可升级到 0.1.1」与「已验证」，「继续升级」与「取消升级」的来回走通；导入已签包后的逐包显示尚未记录。
+
 ## 当前源码增量（2026-12-28）
 
-宿主升级的只读预检查进入源码，对应 [enable-zero-host-updates](changes/enable-zero-host-updates/tasks.md) 的 1.1–1.3，验证与未验收项见[验证记录](changes/enable-zero-host-updates/verification.md)。目标构建清单由构建自己报出（Rust 示例 `host_capabilities`，`pnpm package:desktop` 构建后写入 `build/host-build/`），签名后才成为宿主认可的目标；只有信任表里显式标了 `hostReleases: true` 的发布者能签它，现有条目都没有这个标记。`plugins::host_upgrade` 验签并绑定平台、架构、配置和版本后，用 P1 的同一个选择器对目标构建重算，逐包给出兼容、需更新、暂无兼容版本或未知；目标未通过验证时全部为未知，不能继续。扩展管理页的「Zero 更新」区展示报告，「继续」只记录对这一份报告的确认，注册表变化后失效。这一步不联网、不下载、不安装，正式构建还没有目标构建的来源，Tauri updater 未引入。真实桌面流程尚未查看，界面走查用的是浏览器加模拟 IPC。
+宿主升级的只读预检查进入源码，对应 [enable-zero-host-updates](changes/enable-zero-host-updates/tasks.md) 的 1.1–1.3，验证与未验收项见[验证记录](changes/enable-zero-host-updates/verification.md)。目标构建清单由构建自己报出（Rust 示例 `host_capabilities`，`pnpm package:desktop` 构建后写入 `build/host-build/`），签名后才成为宿主认可的目标；只有信任表里显式标了 `hostReleases: true` 的发布者能签它；那一轮现有条目都没有这个标记（2026-12-30 起维护者条目已带，见 2026-12-30 一节）。`plugins::host_upgrade` 验签并绑定平台、架构、配置和版本后，用 P1 的同一个选择器对目标构建重算，逐包给出兼容、需更新、暂无兼容版本或未知；目标未通过验证时全部为未知，不能继续。扩展管理页的「Zero 更新」区展示报告，「继续」只记录对这一份报告的确认，注册表变化后失效。这一步不联网、不下载、不安装，正式构建还没有目标构建的来源，Tauri updater 未引入。真实桌面流程尚未查看，界面走查用的是浏览器加模拟 IPC（2026-12-30 真机上已显示「已验证」，见 2026-12-30 一节）。
 
 ## 当前源码增量（2026-12-13）
 
-桌面主线转为官方插件计划，见 [ADR 0003](../docs/adr/0003-host-upgrades-and-preinstalled-plugins.md)。P1 独立版本化与 P2 更新生命周期已落入源码：`src-tauri/src/plugins/market/{history,selection}.rs` 按宿主、API、平台、运行时与实际能力选择最高兼容版本，`src-tauri/src/plugins/updates/` 实现检查提醒、权限审批、空闲/重启切换、首次激活验证、失败回滚、主动降级与可信紧急禁用。P3 五工具迁移进行中，P4 的进展见上，P5 发行验收未开始。宿主发布者信任表已登记维护者公钥但没有官方签名包、公开 Web runtime 关闭、没有已发布的官方包。
+桌面主线转为官方插件计划，见 [ADR 0003](../docs/adr/0003-host-upgrades-and-preinstalled-plugins.md)。P1 独立版本化与 P2 更新生命周期已落入源码：`src-tauri/src/plugins/market/{history,selection}.rs` 按宿主、API、平台、运行时与实际能力选择最高兼容版本，`src-tauri/src/plugins/updates/` 实现检查提醒、权限审批、空闲/重启切换、首次激活验证、失败回滚、主动降级与可信紧急禁用。P3 五工具迁移进行中，P4 的进展见上，P5 发行验收未开始。宿主发布者信任表已登记维护者公钥但没有官方签名包、公开 Web runtime 关闭、没有已发布的官方包（官方签名包只有 2026-12-30 起维护者本地签出的候选，见 2026-12-30 一节）。
 
 官网当前生成 56 个公开页面及 2 个错误页，含与桌面共用 `market.json` 目录的 `/plugins/`、`/en/plugins/`。下方按日期保留的旧数量属于历史快照。
 

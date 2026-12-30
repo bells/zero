@@ -1,13 +1,21 @@
 # Zero Memory
 
+## 2026-12-30 源码增量
+
+- 维护者用真实私钥签出了四个官方候选包（`zero.{snap,awake,paper,launch}-0.1.0.zplugin`，sidecar 在 `build/plugin-tools/archives/`）和一份宿主构建清单（`build/host-build/dev/host-build.json.signed.json`，0.1.1、core、macos、aarch64、11 项能力，变更说明写明仅预览）。公开 `verify` 全部通过；产物在仓库外，未发布，`releaseApproved` 仍为 false。记录见[宿主升级验证记录](openspec/changes/enable-zero-host-updates/verification.md)。
+- 源码改动一处：信任表 `watson-ed25519-2026` 加 `hostReleases: true`。既有 Rust 测试不依赖「没有条目带标记」这一事实：`plugin_host_build` 只断言表可解析，`host_upgrade` 的夹具密钥 `synthetic-only` 不在表里。
+- 清单的 0.1.1 是手改的：`create` 写 0.1.0，预检查要求目标更高，五个包的宿主范围是 `>=0.1.0 <0.2.0`。用 0.2.0 会让所有包不兼容。
+- 签名工具只读无口令的 PKCS#8 PEM、16 KiB 以内的真实文件，拒绝符号链接、`ssh-keygen` 的 OpenSSH 格式和带口令的 PEM；这几种失败在命令行上是同一句 `Cannot load private key`。
+- 真机走查用 `pnpm dev:plugins` 加 `ZERO_DEV_HOST_BUILD`。隔离数据目录 `build/plugin-dev/home/.zero` 里仍是早先的四个 `example.*` 预览包；清单声明公开运行时关闭，按代码它们会在目标构建上因运行时门禁（`runtime.unsupported`）判为不兼容。已签的 `zero.*` 包尚未导入。维护者确认扩展管理页显示「当前 0.1.0 → 可升级到 0.1.1」与「已验证」，这是 Rust 端用编入的信任表验签并绑定真实密钥清单的原生证据；「继续升级」→「已确认这份报告…」→「取消升级」的来回也走通（维护者确认）；导入后的逐包显示尚未记录。
+
 ## 2026-12-28 源码增量
 
 - 宿主升级的只读预检查入源码（P4 任务 1.1–1.3）：目标构建清单 → 验签并绑定平台、架构、配置和更高版本 → 用 P1 的同一个选择器对目标构建重算 → 逐包给出兼容、需更新、暂无兼容版本或未知。入口 `src-tauri/src/plugins/host_upgrade.rs`，前端 `src/core/pluginHost/{hostUpgrade.ts,useHostUpgrade.ts,HostUpgradePanel.tsx}`；记录见 [预检查验证记录](openspec/changes/enable-zero-host-updates/verification.md)。
-- 宿主发行权与插件身份授权彼此独立：信任表条目要显式写 `hostReleases: true` 才能签宿主清单。维护者条目尚未加，所以当前没有清单能通过验证，界面只会出现「无法验证」路径。签名是独立步骤（`pnpm host:build sign`），私钥在仓库外。
+- 宿主发行权与插件身份授权彼此独立：信任表条目要显式写 `hostReleases: true` 才能签宿主清单。维护者条目在本轮尚未加，所以那一轮没有清单能通过验证，界面只出现「无法验证」路径（2026-12-30 已加，见上）。签名是独立步骤（`pnpm host:build sign`），私钥在仓库外。
 - 目标构建清单由 Rust 示例 `host_capabilities` 自报，能力规则只在 `providers::implemented_capabilities`；`buildId` 是签名载荷的 SHA-256，不是版本号。`package:desktop` 把未签名清单写到 `build/host-build/`，不进安装包。Rust 与 Node 用共享夹具比对载荷字节。
 - 确认只记录 `{targetVersion, buildId, registryRevision}`，注册表变化即 `hostUpgrade.stale`；同意升级宿主不等于同意插件更新。三个命令仅 `main` 窗口可用。目标未通过验证时全部插件为未知，不能继续，也不拿当前环境的能力代替目标构建。
 - 正式构建没有目标来源，报告命令返回空；debug 用 `ZERO_DEV_HOST_BUILD=<已签名清单的绝对路径>` 预览。不联网、不下载、不安装，Tauri updater 未引入，任务 2.1–2.4 未开始。
-- 未验收：真实桌面流程（自动化工具没有辅助功能权限，界面走查是浏览器加模拟 IPC）、已验证目标的原生路径（待维护者加 `hostReleases` 并签一份清单）、Windows。
+- 未验收：真实桌面流程（自动化工具没有辅助功能权限，界面走查是浏览器加模拟 IPC）、已验证目标的原生路径（2026-12-30 真机上已显示「已验证」，逐包显示待记录）、Windows。
 - OpenSpec 为 48 个活跃变更、1458 项任务、235 项未勾选。
 
 ## 2026-12-14 源码增量（12-20 复核）
@@ -37,7 +45,7 @@
 - 维护者确认 Spring L-n 首版限定 n=1–27，避免 7.0.10 参考实现的大偏移非递增行为。SQL 实库、Safari/iPhone 与自动化状态分别见 [实施记录](openspec/changes/add-web-everyday-tools/evidence/implementation.md)。macOS 27.2 / Safari 27.2 已完成八工具原生代表性验收，真实 iPhone 仍待完成。下方旧数量保留历史日期。
 
 
-更新：**2026-12-28**，源码核对基线 `f74cb1e`，另有未提交的宿主升级预检查改动。这里保留当前工作地图与稳定决策，不堆叠旧测试数字或提交状态。完整来源、任务数量和历史验收链接见 [项目全景](docs/project-overview.md)；协作要求见 [AGENTS.md](AGENTS.md)。
+更新：**2026-12-30**，源码核对至信任表 `hostReleases: true` 与对应的文档同步。这里保留当前工作地图与稳定决策，不堆叠旧测试数字或提交状态。完整来源、任务数量和历史验收链接见 [项目全景](docs/project-overview.md)；协作要求见 [AGENTS.md](AGENTS.md)。
 
 ## 产品方向
 

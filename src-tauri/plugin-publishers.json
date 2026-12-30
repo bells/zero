@@ -10,7 +10,8 @@
         "zero.paper",
         "zero.launch",
         "zero.file"
-      ]
+      ],
+      "hostReleases": true
     }
   ]
 }

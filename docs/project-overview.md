@@ -1,18 +1,27 @@
 # Zero 项目全景与维护地图
 
+## 当前源码增量（2026-12-30）
+
+维护者用真实密钥走通了签名链路，产物与验证见[宿主升级验证记录](../openspec/changes/enable-zero-host-updates/verification.md)。源码改动只有一处：信任表条目 `watson-ed25519-2026` 加上 `hostReleases: true`。信任表编译进宿主，提交后正式构建也认这把钥匙的宿主发行权。
+
+- **已签产物**：四个官方候选包 `zero.{snap,awake,paper,launch}-0.1.0.zplugin` 及各自的 `.signature.json`；一份宿主构建清单 `build/host-build/dev/host-build.json.signed.json`，0.1.1、core、macOS、aarch64、11 项能力，变更说明写明「预览用，不是真实发行版」。产物都在仓库外，未发布。
+- **版本号是手改的**：`create` 写出 0.1.0，预检查要求目标高于当前，五个包的宿主范围又是 `>=0.1.0 <0.2.0`，所以预览清单取 0.1.1。它不代表存在 0.1.1 的构建。
+- **公开验证**：`pnpm host:build verify` 与四个 `node scripts/plugin-packages/sign.mjs verify` 都返回 `publisherVerified: true`、`releaseApproved: false`。
+- **真机走查**：`pnpm dev:plugins` 已带 `ZERO_DEV_HOST_BUILD` 启动。隔离数据目录里仍是早先留下的四个 `example.*` 预览包，已签的 `zero.*` 包尚未导入。维护者确认扩展管理页出现「当前 0.1.0 → 可升级到 0.1.1」与「已验证」，「继续升级」→「已确认这份报告…」→「取消升级」走通；导入后的逐包显示尚未记录。
+
 ## 当前源码增量（2026-12-28）
 
 宿主升级的只读预检查进入源码，对应 P4 的任务 1.1–1.3，详见[验证记录](../openspec/changes/enable-zero-host-updates/verification.md)。它只回答一个问题：换到某个目标构建后，已安装的哪些包还能用。
 
 - **目标构建清单**：构建自己报出版本、平台、架构、配置、API 版本、运行时门禁和能力表。Rust 示例 `host_capabilities` 是唯一来源，`pnpm package:desktop` 构建后写出未签名的 `build/host-build/<profile>/host-build.json`，不进安装包。`buildId` 是签名载荷的 SHA-256，版本相同而能力不同的构建不会共用标识；Rust 与 Node 以共享夹具比对载荷字节。
-- **信任**：信任表条目可以用 `hostReleases: true` 授予宿主发行权，与插件身份授权彼此独立。维护者的条目没有加这个标记，所以当前任何清单都无法通过验证；签名需要维护者的私钥，本轮没有签任何清单。
+- **信任**：信任表条目可以用 `hostReleases: true` 授予宿主发行权，与插件身份授权彼此独立。维护者的条目在本轮没有加这个标记，所以那一轮任何清单都无法通过验证；签名需要维护者的私钥，那一轮没有签任何清单。2026-12-30 维护者已加标记并签出预览清单，见 2026-12-30 一节。
 - **报告**：`plugins::host_upgrade` 验签，并把目标绑定到当前平台、架构、配置和更高的版本，再用 P1 的同一个选择器对目标构建重算，逐包给出兼容、需更新、暂无兼容版本或未知，并标明市场数据状态。目标未通过验证时全部为未知，不能继续。
 - **界面**：扩展管理页「插件更新」上方的「Zero 更新」区。「继续」只在目标已验证时可用，只记录对这一份报告的确认，注册表变化后失效；没有下载或安装代码。
 - **边界**：不联网、不下载、不安装。正式构建没有目标构建的来源，报告命令返回空；Tauri updater 未引入。debug 构建可以用 `ZERO_DEV_HOST_BUILD` 预览一份已签名清单。
 
 源码入口：`src-tauri/src/plugins/host_upgrade.rs`、`src-tauri/src/commands/host_upgrade.rs`、`src-tauri/examples/host_capabilities.rs`、`scripts/host-build-manifest.mjs`，前端 `src/core/pluginHost/{hostUpgrade.ts,useHostUpgrade.ts,HostUpgradePanel.tsx}`。
 
-验证：默认特性 `cargo test --locked --no-fail-fast` 748 通过、0 失败、3 忽略，首次并行运行有一个与改动无关的定时子进程测试超时，定向与串行复跑通过；core 形态 lib 314 通过；`pnpm test` 868 通过；`pnpm build`、体积图检查和 core debug 打包通过。界面只做了浏览器加模拟 IPC 的走查，真实桌面流程没有查看：自动化工具没有辅助功能权限，已验证目标的原生路径还需要维护者加 `hostReleases` 并签一份清单。Windows 未验收。
+验证：默认特性 `cargo test --locked --no-fail-fast` 748 通过、0 失败、3 忽略，首次并行运行有一个与改动无关的定时子进程测试超时，定向与串行复跑通过；core 形态 lib 314 通过；`pnpm test` 868 通过；`pnpm build`、体积图检查和 core debug 打包通过。界面只做了浏览器加模拟 IPC 的走查，真实桌面流程没有查看：自动化工具没有辅助功能权限，已验证目标的原生路径还需要维护者加 `hostReleases` 并签一份清单（2026-12-30 真机上已显示「已验证」，逐包显示待记录）。Windows 未验收。
 
 ## 当前源码增量（2026-12-20）
 
@@ -46,7 +55,7 @@ P3 第 5 节的机制层进入源码：standard 预装种子、显式恢复意�
 
 P3 的账面低估了实际进度：五个工具都有可构建的 `src/plugins/<tool>/package/`，以 `example.*` 开发身份装入隔离的 macOS Debug Core 后基本功能可用，维护者在 2026-11-20 确认过（[QA 记录](../openspec/changes/enable-core-market-tools/evidence/snap-file-qa-2026-11-20.md)）。独立包是经 `src/sdk` 调用宿主能力的瘦身实现，不是内置模块的移植（Snap 内置模块约 6.6k 行，独立包约 1.0k 行）。尚未完成：standard 仍走静态模块，未改为预装包；Snap 独立包的钉图与 OCR 已进入源码但未做维护者真机验收；Windows 未验证。预装种子、卸载不回种与旧记录迁移的机制于 2026-12-14 进入源码，见上。
 
-发行与信任链保持关闭：GitHub 没有 Release（本地有 `v0.1.0` tag）；`market.json` 的 `plugins` 为空；`src-tauri/plugin-publishers.json` 已登记维护者公钥（五个官方身份）但没有官方签名包；`PUBLIC_WEB_RUNTIME_ENABLED = false`。任务账面不是发行状态。
+发行与信任链保持关闭：GitHub 没有 Release（本地有 `v0.1.0` tag）；`market.json` 的 `plugins` 为空；`src-tauri/plugin-publishers.json` 已登记维护者公钥（五个官方身份），官方签名包只有 2026-12-30 起维护者本地签出的候选；`PUBLIC_WEB_RUNTIME_ENABLED = false`。任务账面不是发行状态。
 
 官网当前生成 56 个公开页面及 2 个错误页，反馈为 18 个默认关闭的稳定线程。2026-12-13 抽查生产站点 `/`、`/tools/`、`/en/tools/`、`/plugins/`、`/en/plugins/` 与三个工具页均返回 200，`/tools/` 列出 17 个在线工具。正文中的当前数量已按本次核对更新；下方按日期保留的段落仍是历史快照。
 
